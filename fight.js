@@ -2889,6 +2889,8 @@ const BUB=(()=>{
  const fontPx=()=>clamp(Math.min(innerWidth,innerHeight)*.051,17,28);
  /* 줄 나누기: 띄어쓰기 단위로, 줄 길이가 고르게. 한 줄이 글자 여덟 개쯤을 넘으면 두 줄로 접어 말풍선이 납작해지지 않게 한다 */
  function wrap(text,px,maxW){
+  if(globalThis.SajuLang && SajuLang.language!=='ko')
+   return SajuLang.wrap(g,text,Math.min(maxW,Math.max(130,Math.min(innerWidth*.52,px*12))));
   const out=[];
   for(const para of String(text).split('\n')){
    const words=para.split(' ').filter(Boolean);if(!words.length){out.push('');continue;}
@@ -2921,13 +2923,15 @@ const BUB=(()=>{
  /* 말하기. dur: 떠 있는 최소 시간(없으면 글 길이로 — 다 찍히고 읽을 틈까지). o.voice: 목소리, o.size: 글자 크기 배수,
   * o.read: 다 찍히고 나서 읽을 틈 [기본, 글자당](설계자의 긴 비웃음은 조금 짧게) */
  function say(anchor,text,dur,o={}){
+  const spoken = text;
+  if (globalThis.SajuLang) text = SajuLang.text(text);
   // Story dialogue cuts the rare double-throat tail; never let it cover a follower.
   if(uncannyVoiceBusy()){AUDIO.hushCombatAccent();COMBAT_VOICE.uncannyUntil=0;}
   const V=o.voice||VOICE.crowd[0],ts=typeSteps(text,V.speed),n=Array.from(String(text).replace(/\s/g,'')).length,rd=o.read||[.9,.04];
   const need=Math.max(1.5,ts.total+rd[0]+rd[1]*n);
   // o.whisper: 수군거림(점선 말풍선, 같은 사람의 작고 부드러운 목소리)
   const b={anchor,text,V,steps:ts.steps,t0:G.time,until:G.time+Math.max(dur||0,need),a:0,x:null,y:null,m:null,key:'',layoutKey:'',stable:!!o.stable,reveal:0,frozen:null,whisper:!!o.whisper,size:o.size||1,
-   voice:o.tts?AUDIO.tts(o.tts):o.whisper?AUDIO.whisper(text,V,{gain:o.gain,pan:o.pan}):AUDIO.speak(text,V,{gain:o.gain})};
+   voice:o.tts?AUDIO.tts(o.tts):o.whisper?AUDIO.whisper(spoken,V,{gain:o.gain,pan:o.pan}):AUDIO.speak(spoken,V,{gain:o.gain})};
   live.push(b);
   const sr=$('#talkLive');if(sr)sr.textContent=text;
   return b;
@@ -3176,6 +3180,7 @@ const CROWD=(()=>{
   * 내 손에 든 종이(SUBMISSION의 fortune)와 같은 짜임을 작게 줄였다. 도장은 종이에 그리지 않고 따로 붙인다(되살림 때 다시 찍힌다) */
  const PSERIF='"Gowun Batang","Noto Serif KR",serif',PSANS='"IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",sans-serif';
  function paperRows(g,text,width){
+  if(globalThis.SajuLang && SajuLang.language!=='ko')return SajuLang.wrap(g,SajuLang.text(text),width);
   const rows=[];let row='';
   for(const word of text.split(' ')){const t=row?row+' '+word:word;if(g.measureText(t).width<=width||!row){row=t;continue;}rows.push(row);row=word;}
   if(row)rows.push(row);return rows;
@@ -3189,24 +3194,28 @@ const CROWD=(()=>{
   const edge=c.g==='big'?'#8a6420':'#806338';
   g.strokeStyle=edge;g.lineWidth=5;g.strokeRect(11,11,w-22,h-22);g.lineWidth=1.6;g.strokeRect(20,20,w-40,h-40);
   const X=36,W=w-72;g.textAlign='left';g.textBaseline='alphabetic';
-  g.fillStyle='#2a2235';g.font='700 30px '+PSERIF;g.fillText('나의 운세',X,68);
+  g.fillStyle='#2a2235';g.font='700 30px '+PSERIF;g.fillText(globalThis.SajuLang?.text('나의 운세') ?? '나의 운세',X,68);
   // 「전체 풀이」 칸 이름과 삼각형 눈(풀이 화면·내 종이와 같은 표시)
   g.save();g.translate(X+10,104);g.fillStyle='#e0402a';g.strokeStyle='#261f3d';g.lineWidth=1.8;g.beginPath();g.moveTo(0,-10);g.lineTo(10,7);g.lineTo(-10,7);g.closePath();g.fill();g.stroke();
   g.fillStyle='#fff';g.beginPath();g.ellipse(0,1.5,4.2,2.4,0,0,TAU);g.fill();g.fillStyle='#261f3d';g.beginPath();g.arc(0,1.5,1.5,0,TAU);g.fill();g.restore();
-  g.fillStyle='#b52a17';g.font='700 21px '+PSANS;g.fillText('전체 풀이',X+26,111);
+  g.fillStyle='#b52a17';g.font='700 21px '+PSANS;g.fillText(globalThis.SajuLang?.text('전체 풀이') ?? '전체 풀이',X+26,111);
   g.strokeStyle='#c9ac72';g.lineWidth=2;g.setLineDash([8,6]);g.beginPath();g.moveTo(X,136);g.lineTo(X+W,136);g.stroke();g.setLineDash([]);
   // 전체 풀이 한 줄: 아래 구분선 위에 다 들어가는 가장 큰 글자로
   let size=40,rows;
   for(;size>=20;size--){g.font='700 '+size+'px '+PSERIF;rows=paperRows(g,c.verdict,W);if(150+size+(rows.length-1)*size*1.42<=420)break;}
   g.fillStyle='#261f3d';let y=150+size;for(const r of rows){g.fillText(r,X,y);y+=size*1.42;}
   g.strokeStyle='#a68b56';g.lineWidth=1.5;g.beginPath();g.moveTo(X,446);g.lineTo(X+W,446);g.stroke();
-  g.textAlign='center';g.fillStyle='#261f3d';g.font='700 21px '+PSERIF;g.fillText('당신은 그렇게 태어났습니다.',w/2,484,W);
+  g.textAlign='center';g.fillStyle='#261f3d';g.font='700 21px '+PSERIF;g.fillText(globalThis.SajuLang?.text('당신은 그렇게 태어났습니다.') ?? '당신은 그렇게 태어났습니다.',w/2,484,W);
  }
  const certTexes=[];
+ function redrawCertificates(){
+  for(const {t,c} of certTexes){const cv=t.userData.canvas,g=t.userData.ctx;g.clearRect(0,0,cv.width,cv.height);drawCert(g,cv.width,cv.height,c);t.needsUpdate=true;}
+ }
+ document.addEventListener('sajulanguagechange',redrawCertificates);
  function certTex(c){const t=canvasTex(384,508,(g,w,h)=>drawCert(g,w,h,c));certTexes.push({t,c});return t;}
  // 손글씨·명조 글꼴이 늦게 받아지면 다시 그린다
  try{if(document.fonts)Promise.all(['700 30px "Gowun Batang"','700 21px "IBM Plex Sans KR"','19px "Black Han Sans"'].map(f=>document.fonts.load(f))).then(()=>{
-  for(const {t,c} of certTexes){const cv=t.userData.canvas,g=t.userData.ctx;g.clearRect(0,0,cv.width,cv.height);drawCert(g,cv.width,cv.height,c);t.needsUpdate=true;}
+  redrawCertificates();
   const cv=STAMP_TEX.userData.canvas,g=STAMP_TEX.userData.ctx;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);drawStamp(g,cv.width,cv.height);STAMP_TEX.needsUpdate=true;
  },()=>{});}catch(_){}
  // 도장: 내 종이와 같은 네모난 붉은 「운명 확정」(되살림 때 사람들이 자기 종이를 확인하면 다시 찍힌다)
@@ -3877,8 +3886,11 @@ const SUBMISSION=(()=>{
  function fortune(result){
   if(lastResult!==result)fontWait=false;lastResult=result;
   const P=result&&result.paper||{},r=result&&result.reading||{},name=clean(result&&result.input&&result.input.name);
-   const title=name?name+'님의 운세':'나의 운세',verdict=clean(P.verdict||r.verdict),end='당신은 그렇게 태어났습니다.';
-  $('#heldFortuneText').textContent=[title,'전체 풀이',verdict,end].filter(Boolean).join('\n');
+   const title=globalThis.SajuLang?.language && SajuLang.language!=='ko'
+    ? (name?SajuLang.format('{0}님의 운세',name):SajuLang.text('나의 운세')) : (name?name+'님의 운세':'나의 운세');
+   const verdict=P.localizedVerdict || clean(P.verdict||r.verdict);
+   const end=globalThis.SajuLang?.text('당신은 그렇게 태어났습니다.') ?? '당신은 그렇게 태어났습니다.';
+  $('#heldFortuneText').textContent=[title,globalThis.SajuLang?.text('전체 풀이') ?? '전체 풀이',verdict,end].filter(Boolean).join('\n');
   if(texture)texture.dispose();
   texture=canvasTex(592,800,(g,w,h)=>{
    const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#fff8de');gr.addColorStop(1,'#ecd9a8');g.fillStyle=gr;g.fillRect(0,0,w,h);
@@ -3889,7 +3901,7 @@ const SUBMISSION=(()=>{
    // 「전체 풀이」 칸 이름과 삼각형 눈
    g.save();g.translate(X+11,134);g.fillStyle='#e0402a';g.strokeStyle='#261f3d';g.lineWidth=2;g.beginPath();g.moveTo(0,-11);g.lineTo(11,8);g.lineTo(-11,8);g.closePath();g.fill();g.stroke();
    g.fillStyle='#fff';g.beginPath();g.ellipse(0,2,4.6,2.6,0,0,TAU);g.fill();g.fillStyle='#261f3d';g.beginPath();g.arc(0,2,1.6,0,TAU);g.fill();g.restore();
-   g.fillStyle='#b52a17';g.font='700 23px '+SANS;g.fillText('전체 풀이',X+30,142);
+   g.fillStyle='#b52a17';g.font='700 23px '+SANS;g.fillText(globalThis.SajuLang?.text('전체 풀이') ?? '전체 풀이',X+30,142);
    drawSeal(g,w-112,104,96);
    g.strokeStyle='#c9ac72';g.lineWidth=2;g.setLineDash([9,7]);g.beginPath();g.moveTo(X,176);g.lineTo(X+W,176);g.stroke();g.setLineDash([]);
    // 전체 풀이: 길면 글자를 줄여 끝 문장 위 구분선 안쪽에 들어가게
@@ -4931,6 +4943,7 @@ const FX=(()=>{
  }
  // 화면 좌표에 바로 띄우는 충격 글자(이야기 장면처럼 3D 밖에서 칠 때). parent를 주면 그 안에 띄운다
  function wordAt(text,x,y,o={}){
+  if(globalThis.SajuLang)text=SajuLang.text(text);
   if(G.mode==='fight')return;
   const host=o.parent||layer;if(!host)return;const W=innerWidth,H=innerHeight;
   const el=document.createElement('div');el.className='pop';
@@ -11451,6 +11464,8 @@ const TROPHIES=(()=>{
   return {field,heads};
  }
  function cardText(layout){
+  if(globalThis.SajuLang && SajuLang.language!=='ko')
+   return {title:SajuLang.text('족친 천지신명'),count:layout.count.toLocaleString(SajuLang.language),unit:SajuLang.text('놈'),footer:layout.pages>1?(layout.start+1)+'–'+(layout.start+layout.n)+' · '+(layout.page+1)+' / '+layout.pages:''};
   return {title:'족친 천지신명',count:layout.count.toLocaleString('ko-KR'),unit:'놈',footer:layout.pages>1?(layout.start+1)+'–'+(layout.start+layout.n)+'번째 · '+(layout.page+1)+' / '+layout.pages:''};
  }
  /* ---- 글씨: 구워 둔 윤곽선(Path2D). 없는 글자·옛 브라우저는 시스템 명조로 ---- */
@@ -11638,6 +11653,12 @@ const TROPHIES=(()=>{
   finish(g);
   // 글씨
   g.fillStyle='#e7dcc6';
+  if(globalThis.SajuLang && SajuLang.language!=='ko'){
+   g.textAlign='center';g.font='700 64px Georgia, serif';g.fillText(text.title,540,110,970);
+   g.font='700 144px Georgia, serif';g.fillText(text.count+' '+text.unit,540,1262,960);
+   if(text.footer){g.font='22px system-ui';g.fillText(text.footer,540,1316);}
+   return {canvas};
+  }
   const tw=textWidth('song',text.title,62,16);drawText(g,'song',text.title,62,540-tw/2,110,16);
   const nw=textWidth('song',text.count,176),uw=textWidth('song',text.unit,92),total=nw+12+uw,x0=540-total/2;
   g.fillStyle='#ebe0c9';drawText(g,'song',text.count,176,x0,1262);drawText(g,'song',text.unit,92,x0+nw+12,1262);
