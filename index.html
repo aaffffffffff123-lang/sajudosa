@@ -25,7 +25,7 @@
 
 <title>사주도사</title>
 <script src="i18n.js"></script>
-<script defer src="reading-locale.js"></script>
+<script defer src="reading-locale.js?v=2"></script>
 <link rel="icon" type="image/svg+xml" href="assets/dosa-favicon.svg?v=20261107-gat">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -4732,7 +4732,9 @@ function renderResult(R){
  // 전체 풀이
  $('verdict').textContent=norm(v.verdict);
  // 족치기 장면에서 손에 든 종이에 같은 판정을 적는다(풀이 화면이 이 종이로 줄어든다)
- R.paper={verdict:norm(v.verdict),marks:v.marks,crowdAvoid:v.crowdAvoid};
+ R.paper={verdict:norm(v.verdict),marks:v.marks,crowdAvoid:v.crowdAvoid,
+  get localizedVerdict(){return internationalReading()?SajuEdition.paperVerdict(v):'';}
+ };
  $('caution').innerHTML='<b>탈 없이 지나가려면</b>'+v.cautions.map(t=>'<p>'+esc(norm(t))+'</p>').join('');
  if(internationalReading())SajuEdition.render(R,v,{self:ELEMENTS[r.a.dayEl].name,boss:ELEMENTS[CONTROLLED_BY[r.a.dayEl]].name});
  if(typeof runheadReset==='function')runheadReset();
@@ -4852,9 +4854,9 @@ function loadFight(){
   fightScripts=loadScript(THREE_SRC,()=>!!window.THREE)
    .then(()=>loadScript(['fight-motion.js'+v],()=>!!window.FateMotion))
    .then(()=>loadScript(['ceremonial-staff.js'+v],()=>!!window.CeremonialStaff))
-   .then(()=>loadScript(['throne-plaque.js'+v],()=>!!window.ThronePlaque))
+   .then(()=>loadScript(['throne-plaque.js?v=20261212-lettering'],()=>!!window.ThronePlaque))
    .then(()=>loadScript(['fight-free.js'+v],()=>!!window.FateFree))
-   .then(()=>loadScript(['fight.js?v=20261211-languages'],()=>!!window.PaljaBoot))
+   .then(()=>loadScript(['fight.js?v=20261212-lettering'],()=>!!window.PaljaBoot))
    .catch(error=>{fightScripts=null;throw error;});
  }
  return fightScripts;

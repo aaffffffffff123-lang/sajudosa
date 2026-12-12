@@ -61,6 +61,15 @@
     }
     return body;
   }
+  function paperVerdict(v,domainLines) {
+    if(!domainLines)domainLines=Object.fromEntries(v.domains.map(s=>[s.id,sectionCopy(s,v.life?.stage==='youth')]));
+    const thread=v.verdictEvidence?.thread;
+    const conclusion=text('verdict.'+thread);
+    const leadDomain=v.verdictEvidence?.domains?.[0];
+    const lead=leadDomain==='origin'?text('origin.'+v.origin.key):domainLines[leadDomain];
+    return conclusion ? [lead,conclusion].filter(Boolean).join(' ') :
+      [domainLines.work,domainLines.money,domainLines.family].filter(Boolean).join(' ');
+  }
   function render(R, v, facts) {
     const get = id => document.getElementById(id);
     const a=R.reading.a, ds=Object.fromEntries(v.domains.map(s=>[s.id,s])), youth=v.life?.stage==='youth';
@@ -86,14 +95,7 @@
       box.replaceChildren(head,paragraph(domainLines[sec.id],'woven-paragraph'));
       if(sec.relocationCost) box.append(paragraph(text('relocation')));
     }
-    const thread=v.verdictEvidence?.thread;
-    const conclusion=text('verdict.'+thread);
-    const leadDomain=v.verdictEvidence?.domains?.[0];
-    const lead=leadDomain==='origin'?text('origin.'+v.origin.key):domainLines[leadDomain];
-    const verdict=conclusion ? [lead,conclusion].filter(Boolean).join(' ') :
-      [domainLines.work,domainLines.money,domainLines.family].filter(Boolean).join(' ');
-    get('verdict').textContent=verdict;
-    R.paper.localizedVerdict=verdict;
+    get('verdict').textContent=paperVerdict(v,domainLines);
     const caution=get('caution');
     const warning=text(v.cautions[0])||text('caution.'+(youth?'youth':ds.money.cause))||text('caution.base');
     caution.replaceChildren(caution.querySelector('b'),paragraph(warning));
@@ -121,5 +123,5 @@
     button.addEventListener('click',()=>{const sel=document.querySelector('#result-screen .saju-language');sel.value='ko';sel.dispatchEvent(new Event('change',{bubbles:true}));});
     note.append(button);get('r-birth').after(note);
   }
-  window.SajuEdition={render,period,periodHeading};
+  window.SajuEdition={render,period,periodHeading,paperVerdict};
 })();

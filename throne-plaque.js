@@ -31,6 +31,9 @@
   for(let i=0;i<8;i++){const a=i*Math.PI/4;g.beginPath();g.moveTo(187+Math.cos(a)*29,350+Math.sin(a)*29);g.lineTo(187+Math.cos(a)*35,350+Math.sin(a)*35);g.stroke();}
   g.beginPath();g.arc(1833,151,23,.4,Math.PI*1.7);g.bezierCurveTo(1822,170,1831,177,1854,160);g.stroke();
   const gold=g.createLinearGradient(0,95,0,420);gold.addColorStop(0,'#f2d994');gold.addColorStop(.5,'#d6b66a');gold.addColorStop(1,'#a77c3b');
+  const caption=globalThis.SajuLang?.language==='en' ? globalThis.SajuLang.text('천지신명') : '';
+  g.save();
+  if(caption){g.translate(1024,204);g.scale(.77,.77);g.translate(-1024,-256);}
   GLYPHS.forEach((glyph,i)=>{
    const [x0,y0,x1,y1]=glyph.bounds,scale=318/(y1-y0);
    const x=520+i*336-(x1+x0)*scale/2,y=256+(y1+y0)*scale/2;
@@ -38,6 +41,11 @@
    g.save();g.translate(x+2.5,y+4);g.scale(scale,-scale);g.fillStyle='#090605';g.fill(p);g.restore();
    g.save();g.translate(x,y);g.scale(scale,-scale);g.fillStyle=gold;g.fill(p);g.restore();
   });
+  g.restore();
+  if(caption){
+   g.textAlign='center';g.textBaseline='middle';g.font='bold 74px Georgia,serif';g.fillStyle='#ecd191';
+   g.fillText(caption,1024,399,1380);
+  }
   g.restore();
  }
  function create(T,parent,canvasTex){
@@ -50,7 +58,7 @@
    box(SIZE.width+.1,.024,.048,edge,0,s*(SIZE.height/2+.024),.09);
    box(.024,SIZE.height+.07,.048,edge,s*(SIZE.width/2+.038),0,.09);
   }
-  const tex=canvasTex(2048,512,draw);
+  const tex=canvasTex(2048,512,draw,{localized:true});
   const face=new T.Mesh(new T.PlaneGeometry(SIZE.width,SIZE.height),new T.MeshStandardMaterial({map:tex,roughness:.7,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:.13}));
   face.position.z=.081;root.add(face);return {root,face,SIZE,layout(w,h){root.position.y=h/w>=1.95?2.7:2.57;}};
  }

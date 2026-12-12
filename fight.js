@@ -447,13 +447,23 @@ class Spring3{
  * 텍스처용 캔버스는 CPU 메모리에 둔다(willReadFrequently). 창을 내려 두면 크롬이 GPU 프로세스를 죽였다 되살리는데,
  * 그때 GPU에 있던 2D 캔버스 내용은 전부 지워지고 three.js는 그 빈 캔버스를 다시 올려 텍스처가 모두 검게 됐다.
  * CPU 캔버스는 그 과정에서 지워지지 않고, 혹시 지워지면(contextrestored) 처음 그린 함수로 다시 그린다. */
+function drawFateLetters(g){
+ for(const [i,ch] of Array.from('운명확정').entries()){
+  g.fillText(globalThis.SajuLang?.text(ch) ?? ch,i%2?10:-10,i<2?-2:19,20);
+ }
+}
 const TEX_CTX={willReadFrequently:true};
 function canvasTex(w,h,draw,o={}){
  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d',TEX_CTX);draw(g,w,h,c);
  const t=new THREE.CanvasTexture(c);if(o.srgb!==false)t.encoding=THREE.sRGBEncoding;t.anisotropy=4;
  if(o.repeat){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(o.repeat[0],o.repeat[1]);}
  if(!t.userData)t.userData={};t.userData.canvas=c;t.userData.ctx=g;
+ function repaint(){c.width=w;draw(g,w,h,c);t.needsUpdate=true;}
  c.addEventListener('contextrestored',()=>{try{g.clearRect(0,0,w,h);draw(g,w,h,c);}catch(_){}t.needsUpdate=true;});
+ if(o.localized){
+  document.addEventListener('sajulanguagechange',repaint);
+  t.addEventListener('dispose',()=>document.removeEventListener('sajulanguagechange',repaint));
+ }
  return t;
 }
 /* 비늘: 아래로 겹치는 둥근 비늘을 줄마다 반 칸씩 밀어 깐다(dx·dy는 비늘 간격, 픽셀).
@@ -3225,10 +3235,10 @@ const CROWD=(()=>{
   rr(-29,-29,58,58,10);g.fillStyle='#e0402a';g.fill();g.lineWidth=2.6;g.strokeStyle='#261f3d';g.stroke();
   rr(-23.5,-23.5,47,47,6);g.lineWidth=1.8;g.strokeStyle='#fff';g.stroke();
   g.fillStyle='#fff';g.textAlign='center';g.textBaseline='alphabetic';g.font='19px "Black Han Sans",'+PSANS;
-  g.fillText('운',-10,-2);g.fillText('명',10,-2);g.fillText('확',-10,19);g.fillText('정',10,19);
+  drawFateLetters(g);
   g.restore();
  }
- const STAMP_TEX=canvasTex(160,160,(g,w,h)=>{g.clearRect(0,0,w,h);drawStamp(g,w,h);});
+ const STAMP_TEX=canvasTex(160,160,(g,w,h)=>{g.clearRect(0,0,w,h);drawStamp(g,w,h);},{localized:true});
  const stampMat=new THREE.MeshBasicMaterial({map:STAMP_TEX,transparent:true,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});
  const inkMat=new THREE.MeshBasicMaterial({color:col('#c0202c'),transparent:true,opacity:0,depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
  const ringGeo=new THREE.RingGeometry(.9,1,24);
@@ -3880,7 +3890,7 @@ const SUBMISSION=(()=>{
   rr(-29,-29,58,58,10);g.fillStyle='#e0402a';g.fill();g.lineWidth=2.6;g.strokeStyle='#261f3d';g.stroke();
   rr(-23.5,-23.5,47,47,6);g.lineWidth=1.8;g.strokeStyle='#fff';g.stroke();
   g.fillStyle='#fff';g.textAlign='center';g.textBaseline='alphabetic';g.font='19px "Black Han Sans",'+SANS;
-  g.fillText('운',-10,-2);g.fillText('명',10,-2);g.fillText('확',-10,19);g.fillText('정',10,19);
+  drawFateLetters(g);
   g.restore();
  }
  function fortune(result){
@@ -3888,7 +3898,7 @@ const SUBMISSION=(()=>{
   const P=result&&result.paper||{},r=result&&result.reading||{},name=clean(result&&result.input&&result.input.name);
    const title=globalThis.SajuLang?.language && SajuLang.language!=='ko'
     ? (name?SajuLang.format('{0}님의 운세',name):SajuLang.text('나의 운세')) : (name?name+'님의 운세':'나의 운세');
-   const verdict=P.localizedVerdict || clean(P.verdict||r.verdict);
+   const verdict=(globalThis.SajuLang?.language!=='ko' && P.localizedVerdict) || clean(P.verdict||r.verdict);
    const end=globalThis.SajuLang?.text('당신은 그렇게 태어났습니다.') ?? '당신은 그렇게 태어났습니다.';
   $('#heldFortuneText').textContent=[title,globalThis.SajuLang?.text('전체 풀이') ?? '전체 풀이',verdict,end].filter(Boolean).join('\n');
   if(texture)texture.dispose();
@@ -3924,6 +3934,9 @@ const SUBMISSION=(()=>{
   }catch(_){}
  }
 
+ document.addEventListener('sajulanguagechange',()=>{
+  if(lastResult&&texture)fortune(lastResult);
+ });
  /* ---- 구기기 ----
   * c=0 반듯한 종이 → c≈.5 주름지며 오그라든 종이 → c=1 손안의 종이 뭉치.
   * 1단계는 겹친 사인 물결로 주름을, 2단계는 종이 위 자리(u,v)를 울퉁불퉁한 공 위 자리로 옮겨 뭉친다 */
@@ -5485,9 +5498,9 @@ const BANKNOTE_TEX=canvasTex(512,224,(g,w,h)=>{
  g.strokeStyle='#f1d79b';g.lineWidth=5;g.beginPath();g.moveTo(318,147);g.lineTo(346,170);g.lineTo(366,147);g.moveTo(346,170);g.lineTo(330,195);g.stroke();
  g.fillStyle=ink;g.font='bold 50px Georgia,serif';g.fillText('50000',24,62);
  g.save();g.translate(449,113);g.rotate(PI/2);g.font='bold 58px Georgia,serif';g.textAlign='center';g.fillText('50000',0,0);g.restore();
- g.font='bold 30px "Noto Serif KR",serif';g.textAlign='left';g.fillText('오만원',30,178);
+ g.font='bold 30px "Noto Serif KR",serif';g.textAlign='left';g.fillText(globalThis.SajuLang?.text('오만원') ?? '오만원',30,178,207);
  g.fillStyle='#785521';g.font='13px monospace';g.fillText('SJ  0517284',28,203);g.textAlign='left';
-});
+},{localized:true});
 // 쥔 쪽 끝(밑동)은 주먹 속에 들어가게 폭이 30%까지 모인다(부채살처럼). 예전에는 끝까지 같은 폭이라 주먹 밖으로 지폐 밑동이 비어져 나왔다
 // 부채는 지폐가 주먹 위로 빠져나오는 자리(PIVOT)를 축으로 벌어진다. 밑동을 축으로 벌리면 기울어진 지폐 아랫단이 주먹 옆으로 비어져 나왔다
 function banknoteStack(){
