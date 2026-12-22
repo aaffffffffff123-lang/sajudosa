@@ -2145,7 +2145,7 @@ const AUDIO=(()=>{
 /* ===== 4. 무대와 카메라 ===== */
 const canvas=$('#world');
 let renderer;
-try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false,stencil:false});}
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false,stencil:false}); fitNearPlane(renderer);}
 catch(e){throw new Error('이 기기에서는 3D 그래픽(WebGL)을 쓸 수 없습니다.');}
 const MOBILE_GPU=!!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches);
 const DPR_MAX=MOBILE_GPU?1.2:1.6;
