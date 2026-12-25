@@ -647,6 +647,9 @@ select.input:invalid,select.input.empty{color:#a39a80}
 .drum .it.on{color:var(--ink);font-weight:700}
 .drum .it.leap span{color:var(--red-d)}
 .drums.off .drum{opacity:.3;pointer-events:none}
+#placeSheet .drum .it span{white-space:pre;line-height:1.15;text-align:center}
+#placeVal{flex:1}
+#placeSheet .drum:last-child,#placeSheet .drum-labels span:last-child{flex-grow:1.15}
 .sheet-foot{flex:none;padding-top:12px}
 .sheet-hint{margin:0 0 16px;text-align:center;font-size:12px;color:#777083}
 .sheet .row2{display:grid;grid-template-columns:1fr 2fr;gap:10px}
@@ -1295,7 +1298,7 @@ html:lang(en) .pillar .pl{letter-spacing:normal}
     <button type="button" class="pick" id="dateBtn" aria-haspopup="dialog"><span class="v empty" id="dateVal">태어난 날짜를 골라 주세요</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
    </div>
    <div class="field"><div class="lbl"><span>성별</span></div><div class="seg" role="radiogroup" aria-label="성별"><label><input type="radio" id="genderFirst" name="birth-gender" value="1"><span>남자</span></label><label><input type="radio" name="birth-gender" value="0"><span>여자</span></label></div></div>
-   <div class="field"><label class="lbl" for="birth-place">태어난 곳</label><select id="birth-place" class="input empty" required></select></div>
+   <div class="field"><div class="lbl"><span>태어난 곳</span></div><button type="button" class="pick" id="placeBtn" aria-haspopup="dialog"><span class="v empty" id="placeVal">어디서 태어났나요?</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button></div>
    <div class="field"><div class="lbl"><span>태어난 시간</span></div><div class="timerow"><button type="button" class="pick" id="timeBtn" aria-haspopup="dialog"><span class="v empty" id="timeVal">시간을 골라 주세요</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button><button type="button" class="chip" id="unknownChip" aria-pressed="false">모름</button></div></div>
    <div class="field" id="occurrence-field" hidden><div class="lbl"><span>그날은 이 시각이 두 번 있었습니다</span></div><div class="seg" role="radiogroup" aria-label="두 번 있던 시각"><label><input type="radio" id="occurrenceFirst" name="birth-occurrence" value="0"><span>처음 온 시각</span></label><label><input type="radio" name="birth-occurrence" value="1"><span>한 시간 뒤</span></label></div></div>
    <p id="form-error" class="error" role="alert" hidden></p>
@@ -1314,6 +1317,15 @@ html:lang(en) .pillar .pl{letter-spacing:normal}
  <div class="drum-labels" aria-hidden="true"><span>연도</span><span>월</span><span>일</span></div>
   <div class="drums"><div class="drum" id="drumY" aria-label="년"></div><div class="drum" id="drumM" aria-label="월"></div><div class="drum" id="drumD" aria-label="일"></div></div>
   <footer class="sheet-foot"><p class="sheet-hint">위아래로 넘기거나 원하는 숫자를 눌러 주세요</p><div class="row2"><button type="button" class="sbtn" id="dateCancel">취소</button><button type="button" class="sbtn ok" id="dateOk">이 날짜로 선택</button></div></footer>
+ </div>
+</div>
+<!-- 태어난 곳 드럼: 성 칸은 중국 본토를 골랐을 때만 나온다 -->
+<div class="sheet-bg" id="placeSheet" hidden>
+ <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="placeTitle">
+  <header class="sheet-head"><p class="sheet-kicker">태어난 곳</p><h2 id="placeTitle">어디서 태어났나요?</h2><p class="sheet-preview" id="placePreview" aria-live="polite" aria-atomic="true"></p></header>
+  <div class="drum-labels" aria-hidden="true"><span>지역</span><span id="shengLabel">성</span><span>도시</span></div>
+  <div class="drums"><div class="drum" id="drumR" aria-label="지역"></div><div class="drum" id="drumS" aria-label="성"></div><div class="drum" id="drumC" aria-label="도시"></div></div>
+  <footer class="sheet-foot"><p class="sheet-hint">위아래로 넘기거나 원하는 곳을 눌러 주세요</p><div class="row2"><button type="button" class="sbtn" id="placeCancel">취소</button><button type="button" class="sbtn ok" id="placeOk">이곳으로 선택</button></div></footer>
  </div>
 </div>
 <!-- 시간 드럼 -->
@@ -1769,7 +1781,7 @@ html:lang(en) .pillar .pl{letter-spacing:normal}
 <script src="closing-reading.js?v=20261109-life-context"></script>
 <script src="life-reading.js?v=20261109-life-context"></script>
 <script src="reading-pool.js?v=20261109-life-context"></script>
-<script src="western.js?v=20261107-pool"></script>
+<script src="western.js?v=20261225-places"></script>
 <script src="opening-reading.js?v=20261109-life-context"></script>
 <script src="reading-integration.js?v=20261109-life-context"></script>
 <script src="period-reading.js?v=20261109-life-context"></script>
@@ -3533,20 +3545,72 @@ const PLACES=[
  ['제주',[['jeju','제주',126.531],['seogwipo','서귀포',126.560]]],
  ['북한',[['pyongyang','평양',125.754,'Asia/Pyongyang',9],['kaesong','개성',126.554,'Asia/Pyongyang',9],['hamhung','함흥',127.536,'Asia/Pyongyang',9]]],
  ['일본',[['tokyo','도쿄',139.692,'Asia/Tokyo',9],['osaka','오사카',135.502,'Asia/Tokyo',9],['fukuoka','후쿠오카',130.402,'Asia/Tokyo',9],['sapporo','삿포로',141.354,'Asia/Tokyo',9]]],
- ['중국 본토',[['beijing','베이징',116.407,'Asia/Shanghai',8],['shanghai','상하이',121.474,'Asia/Shanghai',8],['shenyang','선양',123.431,'Asia/Shanghai',8],['yanji','옌지(연길)',129.509,'Asia/Shanghai',8],['qingdao','칭다오',120.383,'Asia/Shanghai',8]]],
+ // 본토만 성을 한 번 더 고른다. 대만·홍콩·마카오는 본토와 나란한 지역이다. 본토의 성으로 넣거나 한 묶음으로 합치지 않는다.
+ ['중국 본토',[
+  ['베이징',[['beijing','베이징',116.407]]],
+  ['톈진',[['tianjin','톈진',117.201]]],
+  ['허베이',[['shijiazhuang','스자좡',114.502],['tangshan','탕산',118.175],['qinhuangdao','친황다오',119.587],['handan','한단',114.491],['xingtai','싱타이',114.509],['baoding','바오딩',115.482],['zhangjiakou','장자커우',114.884],['chengde','청더',117.939],['cangzhou','창저우(허베이)',116.857],['langfang','랑팡',116.704],['hengshui','헝수이',115.666]]],
+  ['산시(산서)',[['taiyuan','타이위안',112.549],['datong','다퉁',113.295],['yangquan','양취안',113.583],['changzhi','창즈',113.114],['jincheng','진청',112.851],['shuozhou','숴저우',112.433],['jinzhong','진중',112.736],['yuncheng','윈청',111.004],['xinzhou','신저우',112.734],['linfen','린펀',111.518],['luliang','뤼량',111.134]]],
+  ['네이멍구',[['hohhot','후허하오터',111.671],['baotou','바오터우',109.840],['wuhai','우하이',106.826],['chifeng','츠펑',118.957],['tongliao','퉁랴오',122.263],['ordos','어얼둬쓰',109.990],['hulunbuir','후룬베이얼',119.758],['bayannur','바옌나오얼',107.417],['ulanqab','우란차부',113.115],['hinggan','싱안',122.070],['xilingol','시린궈러',116.091],['alxa','아라산',105.706]]],
+  ['랴오닝',[['shenyang','선양',123.431],['dalian','다롄',121.619],['anshan','안산',122.996],['fushun','푸순',123.921],['benxi','번시',123.771],['dandong','단둥',124.383],['jinzhou','진저우',121.136],['yingkou','잉커우',122.235],['fuxin','푸신',121.649],['liaoyang','랴오양',123.182],['panjin','판진',122.070],['tieling','톄링',123.844],['chaoyang','차오양',120.451],['huludao','후루다오',120.856]]],
+  ['지린',[['changchun','창춘',125.325],['jilin','지린',126.553],['siping','쓰핑',124.371],['liaoyuan','랴오위안',125.145],['tonghua','퉁화',125.937],['baishan','바이산',126.428],['songyuan','쑹위안',124.824],['baicheng','바이청',122.841],['yanji','옌지(연길)',129.509]]],
+  ['헤이룽장',[['harbin','하얼빈',126.642],['qiqihar','치치하얼',123.958],['jixi','지시',130.976],['hegang','허강',130.277],['shuangyashan','솽야산',131.157],['daqing','다칭',125.113],['yichun','이춘(헤이룽장)',128.899],['jiamusi','자무쓰',130.362],['qitaihe','치타이허',131.016],['mudanjiang','무단장',129.619],['heihe','헤이허',127.499],['suihua','쑤이화',126.993],['daxinganling','다싱안링',124.712]]],
+  ['상하이',[['shanghai','상하이',121.474]]],
+  ['장쑤',[['nanjing','난징',118.767],['wuxi','우시',120.302],['xuzhou','쉬저우',117.185],['changzhou','창저우(장쑤)',119.947],['suzhou','쑤저우',120.620],['nantong','난퉁',120.865],['lianyungang','롄윈강',119.179],['huaian','화이안',119.021],['yancheng','옌청',120.140],['yangzhou','양저우',119.421],['zhenjiang','전장',119.453],['taizhou','타이저우(장쑤)',119.915],['suqian','쑤첸',118.275]]],
+  ['저장',[['hangzhou','항저우',120.154],['ningbo','닝보',121.550],['wenzhou','원저우',120.672],['jiaxing','자싱',120.751],['huzhou','후저우',120.102],['shaoxing','사오싱',120.582],['jinhua','진화',119.650],['quzhou','취저우',118.873],['zhoushan','저우산',122.107],['taizhou_zhejiang','타이저우(저장)',121.429],['lishui','리수이',119.922]]],
+  ['안후이',[['hefei','허페이',117.283],['wuhu','우후',118.376],['bengbu','벙부',117.363],['huainan','화이난',117.018],['maanshan','마안산',118.508],['huaibei','화이베이',116.795],['tongling','퉁링',117.817],['anqing','안칭',117.044],['huangshan','황산',118.317],['chuzhou','추저우',118.316],['fuyang','푸양(안후이)',115.820],['suzhou_anhui','쑤저우(안후이)',116.984],['luan','루안',116.508],['bozhou','보저우',115.783],['chizhou','츠저우',117.489],['xuancheng','쉬안청',118.758]]],
+  ['푸젠',[['fuzhou','푸저우',119.306],['xiamen','샤먼',118.110],['putian','푸톈',119.008],['sanming','싼밍',117.635],['quanzhou','취안저우',118.589],['zhangzhou','장저우',117.662],['nanping','난핑',118.178],['longyan','룽옌',117.030],['ningde','닝더',119.527]]],
+  ['장시',[['nanchang','난창',115.892],['jingdezhen','징더전',117.215],['pingxiang','핑샹',113.852],['jiujiang','주장',115.993],['xinyu','신위',114.931],['yingtan','잉탄',117.034],['ganzhou','간저우',114.940],['jian','지안',114.986],['yichun_jiangxi','이춘(장시)',114.391],['fuzhou_jiangxi','푸저우(장시)',116.358],['shangrao','상라오',117.971]]],
+  ['산둥',[['jinan','지난',117.001],['qingdao','칭다오',120.383],['zibo','쯔보',118.048],['zaozhuang','짜오좡',117.558],['dongying','둥잉',118.665],['yantai','옌타이',121.391],['weifang','웨이팡',119.107],['jining','지닝',116.587],['taian','타이안',117.129],['weihai','웨이하이',122.116],['rizhao','르자오',119.461],['linyi','린이',118.326],['dezhou','더저우',116.307],['liaocheng','랴오청',115.980],['binzhou','빈저우',118.017],['heze','허쩌',115.469]]],
+  ['허난',[['zhengzhou','정저우',113.665],['kaifeng','카이펑',114.341],['luoyang','뤄양',112.434],['pingdingshan','핑딩산',113.308],['anyang','안양',114.352],['hebi','허비',114.295],['xinxiang','신샹',113.884],['jiaozuo','자오쭤',113.238],['puyang','푸양(허난)',115.041],['xuchang','쉬창',113.826],['luohe','뤄허',114.026],['sanmenxia','싼먼샤',111.194],['nanyang','난양',112.541],['shangqiu','상추',115.650],['xinyang','신양',114.075],['zhoukou','저우커우',114.650],['zhumadian','주마뎬',114.025],['jiyuan','지위안',112.590]]],
+  ['후베이',[['wuhan','우한',114.299],['huangshi','황스',115.077],['shiyan','스옌',110.788],['yichang','이창',111.291],['xiangyang','샹양',112.144],['ezhou','어저우',114.891],['jingmen','징먼',112.204],['xiaogan','샤오간',113.927],['jingzhou','징저우',112.238],['huanggang','황강',114.879],['xianning','셴닝',114.329],['suizhou','쑤이저우',113.374],['enshi','언스',109.487],['xiantao','셴타오',113.454],['qianjiang','첸장',112.897],['tianmen','톈먼',113.166],['shennongjia','선눙자',110.672]]],
+  ['후난',[['changsha','창사',112.982],['zhuzhou','주저우',113.152],['xiangtan','샹탄',112.944],['hengyang','헝양',112.608],['shaoyang','사오양',111.469],['yueyang','웨양',113.133],['changde','창더',111.691],['zhangjiajie','장자제',110.480],['yiyang','이양',112.355],['chenzhou','천저우',113.032],['yongzhou','융저우',111.608],['huaihua','화이화',109.978],['loudi','러우디',112.008],['xiangxi','샹시',109.740]]],
+  ['광둥',[['guangzhou','광저우',113.281],['shaoguan','사오관',113.592],['shenzhen','선전',114.086],['zhuhai','주하이',113.554],['shantou','산터우',116.708],['foshan','포산',113.123],['jiangmen','장먼',113.095],['zhanjiang','잔장',110.365],['maoming','마오밍',110.919],['zhaoqing','자오칭',112.473],['huizhou','후이저우',114.413],['meizhou','메이저우',116.118],['shanwei','산웨이',115.364],['heyuan','허위안',114.698],['yangjiang','양장',111.975],['qingyuan','칭위안',113.051],['dongguan','둥관',113.746],['zhongshan','중산',113.382],['chaozhou','차오저우',116.632],['jieyang','제양',116.356],['yunfu','윈푸',112.044]]],
+  ['광시',[['nanning','난닝',108.320],['liuzhou','류저우',109.412],['guilin','구이린',110.299],['wuzhou','우저우',111.298],['beihai','베이하이',109.119],['fangchenggang','팡청강',108.345],['qinzhou','친저우',108.624],['guigang','구이강',109.602],['yulin','위린(광시)',110.154],['baise','바이써',106.616],['hezhou','허저우',111.552],['hechi','허츠',108.062],['laibin','라이빈',109.230],['chongzuo','충쭤',107.354]]],
+  ['하이난',[['haikou','하이커우',110.331],['sanya','싼야',109.508],['danzhou','단저우',109.577],['wuzhishan','우즈산',109.517],['qionghai','충하이',110.467],['wenchang','원창',110.754],['wanning','완닝',110.389],['dongfang','둥팡',108.654],['dingan','딩안',110.349],['tunchang','툰창',110.103],['chengmai','청마이',110.007],['lingao','린가오',109.688],['baisha','바이사',109.453],['changjiang','창장',109.053],['ledong','러둥',109.175],['lingshui','링수이',110.037],['baoting','바오팅',109.702],['qiongzhong','충중',109.840]]],
+  ['충칭',[['chongqing','충칭',106.551]]],
+  ['쓰촨',[['chengdu','청두',104.066],['zigong','쯔궁',104.773],['panzhihua','판즈화',101.716],['luzhou','루저우',105.443],['deyang','더양',104.399],['mianyang','몐양',104.742],['guangyuan','광위안',105.830],['suining','쑤이닝',105.571],['neijiang','네이장',105.066],['leshan','러산',103.761],['nanchong','난충',106.083],['meishan','메이산',103.832],['yibin','이빈',104.631],['guangan','광안',106.633],['dazhou','다저우',107.502],['yaan','야안',103.001],['bazhong','바중',106.754],['ziyang','쯔양',104.642],['ngawa','아바',102.221],['garze','간쯔',101.964],['liangshan','량산',102.259]]],
+  ['구이저우',[['guiyang','구이양',106.713],['liupanshui','류판수이',104.847],['zunyi','쭌이',106.937],['anshun','안순',105.932],['bijie','비제',105.285],['tongren','퉁런',109.192],['qianxinan','첸시난',104.898],['qiandongnan','첸둥난',107.977],['qiannan','첸난',107.517]]],
+  ['윈난',[['kunming','쿤밍',102.712],['qujing','취징',103.798],['yuxi','위시',102.544],['baoshan','바오산',99.167],['zhaotong','자오퉁',103.717],['lijiang','리장',100.233],['puer','푸얼',100.972],['lincang','린창',100.087],['chuxiong','추슝',101.546],['honghe','훙허',103.384],['wenshan','원산',104.244],['xishuangbanna','시솽반나',100.798],['dali','다리',100.226],['dehong','더훙',98.578],['nujiang','누장',98.854],['diqing','디칭',99.706]]],
+  ['티베트',[['lhasa','라싸',91.132],['shigatse','르카쩌(시가체)',88.885],['chamdo','창두',97.178],['nyingchi','린즈',94.362],['shannan','산난',91.767],['nagqu','나취',92.060],['ngari','아리',80.105]]],
+  ['산시(섬서)',[['xian','시안',108.948],['tongchuan','퉁촨',108.980],['baoji','바오지',107.145],['xianyang','셴양',108.705],['weinan','웨이난',109.503],['yanan','옌안',109.491],['hanzhong','한중',107.029],['yulin_shaanxi','위린(섬서)',109.741],['ankang','안캉',109.029],['shangluo','상뤄',109.940]]],
+  ['간쑤',[['lanzhou','란저우',103.824],['jiayuguan','자위관',98.277],['jinchang','진창',102.188],['baiyin','바이인',104.174],['tianshui','톈수이',105.725],['wuwei','우웨이',102.635],['zhangye','장예',100.455],['pingliang','핑량',106.685],['jiuquan','주취안',98.511],['qingyang','칭양',107.638],['dingxi','딩시',104.626],['longnan','룽난',104.929],['linxia','린샤',103.212],['gannan','간난',102.911]]],
+  ['칭하이',[['xining','시닝',101.779],['haidong','하이둥',102.103],['haibei','하이베이',100.901],['huangnan','황난',102.020],['hainan','하이난(칭하이)',100.620],['golog','궈뤄',100.242],['yushu','위수',97.009],['haixi','하이시',97.371]]],
+  ['닝샤',[['yinchuan','인촨',106.278],['shizuishan','스쭈이산',106.376],['wuzhong','우중',106.199],['guyuan','구위안',106.285],['zhongwei','중웨이',105.190]]],
+  ['신장',[['urumqi','우루무치',87.618],['karamay','커라마이',84.874],['turpan','투루판',89.184],['hami','하미',93.513],['changji','창지',87.304],['bortala','보얼타라',82.075],['bayingolin','바인궈렁',86.151],['aksu','아커쑤',80.265],['kizilsu','커쯔러쑤',76.173],['kashgar','카스(카슈가르)',75.989],['hotan','허톈',79.925],['ili','이리',81.318],['tacheng','타청',82.986],['altay','아러타이',88.140],['shihezi','스허쯔',86.041],['aral','아라얼',81.286],['tumxuk','투무수커',79.078],['wujiaqu','우자취',87.527],['beitun','베이툰',87.825],['tiemenguan','톄먼관',85.501],['shuanghe','솽허',82.354],['kokdala','커커다라',81.045],['kunyu','쿤위',79.291],['huyanghe','후양허',84.834],['xinxing','신싱',93.746],['baiyang','바이양',82.850]]]
+ ].flatMap(([sheng,list])=>list.map(([key,name,lon])=>[key,name,lon,'Asia/Shanghai',8,sheng]))],
  ['홍콩',[['hongkong','홍콩',114.169,'Asia/Hong_Kong',8]]],
- ['대만',[['taipei','타이베이',121.565,'Asia/Taipei',8]]],
+ ['마카오',[['macau','마카오',113.544,'Asia/Macau',8]]],
+ ['대만',[['taipei','타이베이',121.565,'Asia/Taipei',8],['newtaipei','신베이',121.466,'Asia/Taipei',8],['keelung','지룽',121.742,'Asia/Taipei',8],['taoyuan','타오위안',121.301,'Asia/Taipei',8],['hsinchu','신주',120.969,'Asia/Taipei',8],['miaoli','먀오리',120.821,'Asia/Taipei',8],['taichung','타이중',120.674,'Asia/Taipei',8],['changhua','장화',120.538,'Asia/Taipei',8],['nantou','난터우',120.687,'Asia/Taipei',8],['yunlin','윈린',120.543,'Asia/Taipei',8],['chiayi','자이',120.449,'Asia/Taipei',8],['tainan','타이난',120.213,'Asia/Taipei',8],['kaohsiung','가오슝',120.313,'Asia/Taipei',8],['pingtung','핑둥',120.494,'Asia/Taipei',8],['yilan','이란(대만)',121.753,'Asia/Taipei',8],['hualien','화롄',121.604,'Asia/Taipei',8],['taitung','타이둥',121.144,'Asia/Taipei',8],['penghu','펑후',119.586,'Asia/Taipei',8],['kinmen','진먼',118.317,'Asia/Taipei',8],['matsu','마쭈',119.951,'Asia/Taipei',8]]],
  ['동남아시아',[['hanoi','하노이',105.854,'Asia/Ho_Chi_Minh',7],['hochiminh','호찌민',106.660,'Asia/Ho_Chi_Minh',7],['bangkok','방콕',100.502,'Asia/Bangkok',7],['manila','마닐라',120.984,'Asia/Manila',8],['singapore','싱가포르',103.820,'Asia/Singapore',8],['kualalumpur','쿠알라룸푸르',101.687,'Asia/Kuala_Lumpur',8],['jakarta','자카르타',106.846,'Asia/Jakarta',7]]],
  ['미국·캐나다',[['newyork','뉴욕',-74.006,'America/New_York',-5],['washington','워싱턴 D.C.',-77.037,'America/New_York',-5],['atlanta','애틀랜타',-84.388,'America/New_York',-5],['chicago','시카고',-87.630,'America/Chicago',-6],['dallas','댈러스',-96.797,'America/Chicago',-6],['houston','휴스턴',-95.370,'America/Chicago',-6],['denver','덴버',-104.990,'America/Denver',-7],['losangeles','로스앤젤레스',-118.244,'America/Los_Angeles',-8],['sanfrancisco','샌프란시스코',-122.419,'America/Los_Angeles',-8],['seattle','시애틀',-122.332,'America/Los_Angeles',-8],['honolulu','호놀룰루',-157.858,'Pacific/Honolulu',-10],['toronto','토론토',-79.383,'America/Toronto',-5],['vancouver','밴쿠버',-123.121,'America/Vancouver',-8]]],
  ['유럽·기타',[['london','런던',-0.128,'Europe/London',0],['paris','파리',2.352,'Europe/Paris',1],['berlin','베를린',13.405,'Europe/Berlin',1],['frankfurt','프랑크푸르트',8.682,'Europe/Berlin',1],['moscow','모스크바',37.618,'Europe/Moscow',3],['dubai','두바이',55.271,'Asia/Dubai',4],['saopaulo','상파울루',-46.633,'America/Sao_Paulo',-3]]],
  ['오세아니아',[['sydney','시드니',151.209,'Australia/Sydney',10],['melbourne','멜버른',144.963,'Australia/Melbourne',10],['brisbane','브리즈번',153.026,'Australia/Brisbane',10],['auckland','오클랜드',174.763,'Pacific/Auckland',12]]]
 ];
+// 맨 위에 올릴 지역. 화면 언어로 정하고 번체와 영어만 기기 시간대를 함께 본다. 접속 IP로 정하면 VPN을 켰을 때 남의 지역이 올라온다.
+function homeRegion(lang,tz){
+ if(lang==='ja')return '일본';
+ if(lang==='zh-Hans')return '중국 본토';
+ if(lang==='zh-Hant')return /^(Asia\/Hong_Kong|Hongkong)$/.test(tz)?'홍콩':/^Asia\/Maca[uo]$/.test(tz)?'마카오':'대만';
+ if(lang!=='en'||!tz||/^(Asia\/Seoul|ROK)$/.test(tz))return null;
+ const same=PLACES.find(g=>g[1].some(p=>p[3]===tz));
+ if(same)return same[0];
+ if(/^(Asia\/(Chongqing|Chungking|Harbin|Urumqi|Kashgar)|PRC)$/.test(tz))return '중국 본토';
+ if(/^Asia\/(Saigon|Phnom_Penh|Vientiane|Yangon|Rangoon|Brunei|Kuching|Pontianak|Makassar|Ujung_Pandang|Jayapura|Dili|Kolkata|Calcutta|Dhaka|Colombo|Kathmandu|Katmandu|Karachi)$/.test(tz))return '동남아시아';
+ if(/^(America|US|Canada)\//.test(tz))return '미국·캐나다';
+ if(/^(Australia|Pacific)\/|^NZ$/.test(tz))return '오세아니아';
+ return /^(Europe|Africa|Atlantic|Asia)\/|^GB$/.test(tz)?'유럽·기타':null;
+}
+function regionOrder(lang,tz){
+ const home=homeRegion(lang,tz);
+ return PLACES.filter(g=>g[0]===home).concat(PLACES.filter(g=>g[0]!==home));
+}
 const PLACE_MAP={};
-(function(){
- const sel=$('birth-place');sel.append(new Option('어디서 태어났나요?','',true,true));sel.options[0].disabled=true;
- PLACES.forEach(g=>{const og=document.createElement('optgroup');og.label=g[0];g[1].forEach(p=>{PLACE_MAP[p[0]]={name:p[1],lon:p[2],lat:typeof Western!=='undefined'?Western.LATITUDES[p[0]]:undefined,tz:p[3]||'KR',std:p[4]==null?9:p[4]};og.append(new Option(p[1],p[0]));});sel.append(og);});
- sel.addEventListener('change',()=>sel.classList.toggle('empty',!sel.value));
-})();
+const PLACE_AT={};
+PLACES.forEach(g=>g[1].forEach(p=>{
+ PLACE_AT[p[0]]={region:g,city:p};
+ PLACE_MAP[p[0]]={name:p[1],lon:p[2],lat:typeof Western!=='undefined'?Western.LATITUDES[p[0]]:undefined,tz:p[3]||'KR',std:p[4]==null?9:p[4]};
+}));
 
 /* ---------- 드럼(슬롯) 선택기 ---------- */
 function makeDrum(box,items,index){
@@ -3622,7 +3686,7 @@ document.addEventListener('keydown',e=>{
  const first=nodes[0],last=nodes[nodes.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
 });
 const nowKst=new Date(Date.now()+9*HOUR),THIS_YEAR=nowKst.getUTCFullYear();
-const picked={cal:'solar',date:null,time:null,unknown:false};
+const picked={cal:'solar',date:null,time:null,unknown:false,place:null};
 const range=(a,b,f)=>{const r=[];for(let i=a;i<=b;i++)r.push({v:i,label:f(i)});return r;};
 function monthItems(cal,y){
  if(cal==='solar')return range(1,12,i=>i+'월');
@@ -3717,11 +3781,101 @@ function syncTimeField(){
  $('unknownChip').setAttribute('aria-pressed',String(picked.unknown));
 }
 function closeTime(ok){if(ok){picked.unknown=$('timeUnknown').getAttribute('aria-checked')==='true';if(!picked.unknown)picked.time={h:dH.value(),mi:dMi.value()};syncTimeField();}closePicker();}
+/* 태어난 곳: 지역 → (중국 본토만) 성 → 도시 */
+const placeWord=s=>window.SajuLang?window.SajuLang.text(s):s;
+const shengsOf=g=>[...new Set(g[1].map(p=>p[5]))].filter(Boolean);
+function placeLine(key){
+ const {region,city}=PLACE_AT[key],alone=!city[5]||region[1].filter(p=>p[5]===city[5]).length===1;
+ return (alone?'':city[5]+' · ')+city[1];
+}
+// 긴 이름은 가운뎃점·띄어쓰기·괄호에서 두세 줄로 나누고, 칸에 들어가는 가장 큰 글자로 적는다
+const nameRuler=document.createElement('canvas').getContext('2d');
+function splitName(bits,widths,n){
+ const whole=widths.reduce((a,b)=>a+b,0);
+ if(n===1||bits.length===1)return {w:whole,lines:[bits.join('').trim()]};
+ let best=null;
+ for(let i=1;i<bits.length;i++){
+  const rest=splitName(bits.slice(i),widths.slice(i),n-1),w=Math.max(widths.slice(0,i).reduce((a,b)=>a+b,0),rest.w);
+  if(!best||w<best.w)best={w,lines:[bits.slice(0,i).join('').trim()].concat(rest.lines)};
+ }
+ return best;
+}
+function fitPlaceNames(st){
+ const room=st.box.clientWidth-12;if(room<=0)return;
+ nameRuler.font='700 20px '+getComputedStyle(st.box).fontFamily;
+ st.items.forEach((it,i)=>{
+  // 사파리 계열은 한자 사이 '·'의 폭을 좁게 잡아 놓고 넓게 그려서 끝 글자가 잘린다. 폭이 정해진 '・'로 그린다
+  const text=/[\u3040-\u30ff\u4e00-\u9fff]/.test(it.label)?it.label.replace(/·/g,'・'):it.label;
+  const bits=text.match(/[^·・ (（及]+[·・ 及]?|[(（][^)）]*[)）]?|./g),widths=bits.map(b=>nameRuler.measureText(b).width);
+  let best=null;
+  [21,17,12.5].forEach((cap,n)=>{const cut=splitName(bits,widths,n+1),size=Math.min(cap,20*room/cut.w);if(!best||(best.size<17&&size>best.size))best={size,lines:cut.lines};});
+  const name=st.nodes[i].firstChild;name.textContent=best.lines.join('\n');name.style.fontSize=best.size.toFixed(1)+'px';
+ });
+ // 가운뎃점은 언어마다 폭이 달라 잰 값보다 넓게 그려지기도 한다. 그려진 폭으로 한 번 더 맞춘다
+ const names=st.nodes.map(n=>n.firstChild),over=names.map(n=>room/n.offsetWidth);
+ names.forEach((n,i)=>{if(over[i]<1)n.style.fontSize=(parseFloat(n.style.fontSize)*over[i]-.05).toFixed(1)+'px';});
+}
+let pR=null,pS=null,pC=null,pTimer=0,pRegion=null,pSheng=null;
+function placeDrum(id,rows,at,move){
+ const st=makeDrum($(id),rows.map(([v,name])=>({v,label:placeWord(name)})),Math.max(0,at));
+ st.onchange=move;fitPlaceNames(st);return st;
+}
+// 앞 칸이 바뀌었으면 뒤 칸을 새로 채운다. 새로 채웠으면 true
+function syncPlaceDrums(keep){
+ const region=PLACES.find(g=>g[0]===pR.peek());let fresh=false;
+ if(region!==pRegion){
+  const list=shengsOf(region);
+  $('drumS').hidden=$('shengLabel').hidden=!list.length;
+  pS=list.length?placeDrum('drumS',list.map(s=>[s,s]),keep?list.indexOf(keep.city[5]):0,placeMoved):null;
+  fitPlaceNames(pR);
+ }
+ const sheng=pS?pS.peek():null;
+ if(region!==pRegion||sheng!==pSheng){
+  const rows=region[1].filter(p=>!sheng||p[5]===sheng).map(p=>[p[0],p[1]]);
+  pC=placeDrum('drumC',rows,keep?rows.findIndex(r=>r[0]===keep.city[0]):0,showPlaceLine);
+  pRegion=region;pSheng=sheng;fresh=true;
+ }
+ showPlaceLine();return fresh;
+}
+function showPlaceLine(){
+ const region=pR.peek(),sheng=pS?pS.peek():null;
+ $('placePreview').textContent=!pRegion||region!==pRegion[0]?region:sheng!==pSheng?sheng:placeLine(pC.peek());
+}
+function placeMoved(){
+ if(activePicker!=='placeSheet'||!pC)return;
+ showPlaceLine();clearTimeout(pTimer);
+ pTimer=setTimeout(()=>{if(activePicker==='placeSheet')syncPlaceDrums();},120);
+}
+function openPlace(){
+ let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';}catch(_){}
+ const cur=picked.place?PLACE_AT[picked.place]:null,list=regionOrder(window.SajuLang?window.SajuLang.language:'ko',tz);
+ clearTimeout(pTimer);openPicker('placeSheet','placeBtn');
+ pRegion=pSheng=pS=pC=null;
+ pR=placeDrum('drumR',list.map(g=>[g[0],g[0]]),cur?list.indexOf(cur.region):0,placeMoved);
+ syncPlaceDrums(cur);$('drumR').focus({preventScroll:true});
+}
+function syncPlaceField(){
+ $('form-error').hidden=true;const v=$('placeVal');
+ v.textContent=picked.place?placeLine(picked.place):'어디서 태어났나요?';v.classList.toggle('empty',!picked.place);
+}
+function closePlace(ok){
+ if(ok){
+  pR.value();if(pS)pS.value();
+  // 앞 칸을 돌리자마자 누르면 도시 칸에 아직 앞 지역의 도시가 남아 있다. 새 도시를 먼저 보여 주고, 고를 것이 하나뿐일 때만 바로 정한다
+  if(syncPlaceDrums()&&(pS||pC.items.length>1))return;
+  picked.place=pC.value();syncPlaceField();
+ }
+ clearTimeout(pTimer);closePicker();
+}
+function refitPlace(){if(activePicker==='placeSheet')[pR,pS,pC].forEach(st=>{if(st)fitPlaceNames(st);});}
+window.addEventListener('resize',refitPlace);
+if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',refitPlace);   // 글꼴이 늦게 와서 글자 폭이 달라질 때
+$('placeBtn').addEventListener('click',openPlace);$('placeOk').addEventListener('click',()=>closePlace(true));$('placeCancel').addEventListener('click',()=>closePlace(false));
 $('dateBtn').addEventListener('click',openDate);$('dateOk').addEventListener('click',()=>closeDate(true));$('dateCancel').addEventListener('click',()=>closeDate(false));
 $('timeBtn').addEventListener('click',openTime);$('timeOk').addEventListener('click',()=>closeTime(true));$('timeCancel').addEventListener('click',()=>closeTime(false));
 $('timeUnknown').addEventListener('click',()=>{const on=$('timeUnknown').getAttribute('aria-checked')!=='true';$('timeUnknown').setAttribute('aria-checked',String(on));updateTimePreview();});
 $('unknownChip').addEventListener('click',()=>{picked.unknown=!picked.unknown;syncTimeField();});
-for(const id of ['dateSheet','timeSheet'])$(id).addEventListener('click',e=>{if(e.target===e.currentTarget){clearTimeout(dTimer);closePicker();}});
+for(const id of ['dateSheet','timeSheet','placeSheet'])$(id).addEventListener('click',e=>{if(e.target===e.currentTarget){clearTimeout(dTimer);closePicker();}});
 
 /* ---------- 화면 전환 ---------- */
 // 폰의 뒤로 가기: 족치기 → 풀이 → 입력 순서로 돌아간다
@@ -5298,7 +5452,7 @@ $('birth-form').addEventListener('submit',e=>{
  e.preventDefault();$('form-error').hidden=true;
  if(!picked.date)return formError('태어난 날짜를 골라 주세요.','dateBtn');
  const g=document.querySelector('input[name="birth-gender"]:checked');if(!g)return formError('성별을 골라 주세요.','genderFirst');
- const pk=$('birth-place').value;if(!pk)return formError('태어난 곳을 골라 주세요.','birth-place');
+ const pk=picked.place;if(!pk)return formError('태어난 곳을 골라 주세요.','placeBtn');
  if(!picked.unknown&&!picked.time)return formError('태어난 시간을 고르거나 "모름"을 눌러 주세요.','timeBtn');
  let sd;
  try{sd=picked.cal==='lunar'?lunarToSolar(picked.date.y,picked.date.m,picked.date.leap,picked.date.d):{y:picked.date.y,m:picked.date.m,d:picked.date.d};}catch(err){return formError(err.message);}
@@ -5344,8 +5498,8 @@ function buildResult(inp,sd){
  return result;
 }
 function resetAll(){
- cancelPeriodJob();stopLoading();popNav('result');current=null;$('birth-form').reset();picked.date=null;picked.time=null;picked.unknown=false;$('birth-place').classList.add('empty');
- $('occurrence-field').hidden=true;$('form-error').hidden=true;syncDateField();syncTimeField();showScreen('input-screen');
+ cancelPeriodJob();stopLoading();popNav('result');current=null;$('birth-form').reset();picked.date=null;picked.time=null;picked.unknown=false;picked.place=null;
+ $('occurrence-field').hidden=true;$('form-error').hidden=true;syncDateField();syncTimeField();syncPlaceField();showScreen('input-screen');
 }
 $('go-home').addEventListener('click',resetAll);
 
