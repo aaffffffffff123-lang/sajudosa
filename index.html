@@ -1400,6 +1400,9 @@ html.edge-dragging #result-screen,html.edge-dragging .edge-sheet{transition:none
 .hero .saju-language{position:absolute;top:calc(10px + var(--safe-t));left:max(10px,env(safe-area-inset-left))}
 .topbar .saju-language{flex:none;margin-inline:6px;max-width:85px}
 html:not(:lang(ko)) .sign{font-size:clamp(27px,7vw,45px)}
+/* 폰에서 언어 고르기가 제목 첫 글자를 덮지 않게 한다. 영어 제목은 길어서 아래 줄에 둔다 */
+@media(max-width:560px){html:lang(en) .hero{padding-top:calc(56px + var(--safe-t))}html:lang(en) .sign{font-size:clamp(27px,8.6vw,45px)}}
+@media(max-width:420px){html:lang(ko) .hero{padding-top:calc(40px + var(--safe-t))}}
 html:not(:lang(ko)) :is(.txt,.woven-paragraph,.fate,.portrait-text,.tl-body,.fate-part-title,.basis,.head,.core-title,.note,.origin-text,.r-head){overflow-wrap:anywhere}
 html:is(:lang(zh),:lang(ja)) :is(p,h1,h2,h3,h4,small,span,button,summary,li){word-break:normal;overflow-wrap:anywhere}
 @media(max-width:480px){html:not(:lang(ko)) .home b{font-size:16px}.topbar .saju-language{max-width:79px}html:not(:lang(ko)) .glyph .nm{font-size:clamp(11px,3vw,16px)}}
