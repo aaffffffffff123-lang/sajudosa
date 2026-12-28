@@ -5750,11 +5750,11 @@ function loadFight(){
  if(!fightScripts){
   const v='?v=20261114-floor-contact';
   fightScripts=loadScript(THREE_SRC,()=>!!window.THREE)
-   .then(()=>loadScript(['fight-motion.js'+v],()=>!!window.FateMotion))
+   .then(()=>loadScript(['fight-motion.js?v=20261228-turn'],()=>!!window.FateMotion))
    .then(()=>loadScript(['ceremonial-staff.js'+v],()=>!!window.CeremonialStaff))
    .then(()=>loadScript(['throne-plaque.js?v=20261212-lettering'],()=>!!window.ThronePlaque))
    .then(()=>loadScript(['fight-free.js'+v],()=>!!window.FateFree))
-   .then(()=>loadScript(['fight.js?v=20261222-near'],()=>!!window.PaljaBoot))
+   .then(()=>loadScript(['fight.js?v=20261228-turn'],()=>!!window.PaljaBoot))
    .catch(error=>{fightScripts=null;throw error;});
  }
  return fightScripts;

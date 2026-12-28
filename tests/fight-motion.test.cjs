@@ -73,3 +73,22 @@ test('sustained inputs stay finite and within the fighting space at different fr
 test('missing legs do not trigger automatic standing',()=>{
  const b=new Body(false);b.z=1;b.canRise=false;b.fall();step(b,10);assert.equal(b.mode,'ground');
 });
+
+// 2026-12-28 신고: 많이 때리면 몸이 한쪽으로 계속 돌아가 반대쪽을 때릴 수 없었다
+test('one-sided or endless hits never leave the body turned away',()=>{
+ const net=b=>Math.abs(b.roll-b.yaw);
+ for(const side of [-1,1]){
+  const lying=new Body(false);lying.z=1;lying.canRise=false;lying.fall();step(lying,1);
+  for(let i=0;i<2000;i++){lying.hit({kind:'shot',dx:side*.12,dz:-.6,power:1});step(lying,.05);}
+  assert.equal(lying.mode,'ground');assert.ok(net(lying)<.45,'lying: '+net(lying));
+  const up=new Body(false);up.z=1;
+  for(let i=0;i<400;i++){up.balance=1;up.hit({kind:'jab',dx:side*.12,dz:-1,power:1.15});step(up,.2);}
+  assert.ok(Math.abs(up.yaw)<.2,'standing: '+up.yaw);
+ }
+});
+test('a turned body faces the puncher again while standing and while getting up',()=>{
+ const b=new Body(false);b.z=1;b.face=.05;b.hit({kind:'hook',dx:.8,dz:-.6,power:1.5});
+ assert.ok(b.yaw>.12);step(b,2);assert.ok(Math.abs(b.yaw-.05)<.01);
+ b.beginGrab();b.drag(-.9,0);b.release();step(b,.7);assert.ok(Math.abs(b.yaw)>.3);
+ step(b,4);assert.equal(b.mode,'stand');assert.ok(Math.abs(b.yaw-.05)<.02);
+});

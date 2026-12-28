@@ -15,9 +15,12 @@
  const COST={jab:.027,hook:.06,upper:.072,shove:.11,shot:.05,stab:.055,slash:.011,stomp:0};
  const RISE_LIMIT=.3;    // 일어나는 동안 이만큼 쌓이면 다시 쓰러진다(잽 아홉 대 또는 훅 세 대)
  const STAGGER_LIMIT=.09; // 비틀거리는 동안 이만큼 맞으면 바로 넘어진다(훅·어퍼 한 방 또는 잽 세 대)
+ const LIE_YAW=.4,LIE_ROLL=.42; // 누운 채 맞아서 돌아가는 한도(라디안)
+ // 누운 몸은 맞을 때마다 맞은 쪽으로 조금 돌아가되, 돌아간 만큼 도로 당겨져서 한쪽으로 쌓이지 않는다. 던져져서 한도보다 더 돌아간 몸도 맞으면서 제자리로 온다
+ const nudge=(v,d,home,back,limit)=>{const m=Math.max(limit,Math.abs(v-home));return home+clamp((v-home)*(1-back)+d,-m,m);};
  class Body {
   constructor(seated=true){
-   this.x=0;this.z=seated?-.62:.25;this.yaw=0;this.vx=0;this.vz=0;
+   this.x=0;this.z=seated?-.62:.25;this.yaw=0;this.face=0;this.vx=0;this.vz=0; // face: 때리는 사람을 마주 보는 각도. 바깥에서 카메라 자리에 맞춰 넣어 준다
    this.mode=seated?'seat':'stand';this.age=0;this.idle=10;
    this.poise=1;this.balance=1;this.side=1;this.roll=0;this.compression=0;
    this.grab=null;this.events=[];this.serial=0;this.locked=false;
@@ -51,8 +54,8 @@
    if(this.mode==='ground'||this.mode==='fall'){
     this.compression=clamp(this.compression+.12*power,0,.22);
     this.vx+=dx*.13*power;this.vz+=dz*.09*power;
-    this.roll=clamp(this.roll+dx*.12,-.65,.65);
-    this.yaw+=dx*.035;
+    this.roll=nudge(this.roll,dx*.12,0,.05,LIE_ROLL);
+    this.yaw=nudge(this.yaw,dx*.035,this.face,.02,LIE_YAW);
     return;
    }
    if(this.mode==='grab'){this.compression=.1;return;}
@@ -135,6 +138,11 @@
     if(this.idle>.65)this.recovery=Math.min(1,this.recovery+dt*1.5);
     if(this.idle>TIMING.recoverAfter&&this.canRise){this.change('rise');this.riseHit=0;this.events.push({type:'rise'});}
    }else if(this.mode==='rise'&&this.age>TIMING.rise){this.change('stand');this.balance=this.poise*.8;}
+   // 맞아서 돌아간 몸은 다시 이쪽을 마주 본다. 잇달아 맞는 동안에는 천천히, 숨 돌릴 틈이 나거나 일어나는 동안에는 빨리
+   if(this.mode==='stand'||this.mode==='rise'){
+    const rate=this.mode==='rise'||this.idle>.35?3.2:1.1;
+    this.yaw=this.face+(this.yaw-this.face)*Math.exp(-dt*rate);
+   }
    // 서서 잠깐 안 맞으면 균형이 돌아온다(지칠수록 돌아오는 한도가 낮다)
    if(this.mode==='stand'&&this.idle>.5)this.balance=Math.min(this.poise,this.balance+dt*.3);
   }

@@ -10165,6 +10165,7 @@ function combatLook(E){
 function combatActive(E){return !!(E&&E.combat&&!E._combatScripted&&G.mode==='fight');}
 function combatStep(E,dt){
  const b=E.combat;b.canRise=!E.legsMissing();
+ b.face=clamp(Math.atan2(CAM.goalPos.x-b.x,Math.max(1,CAM.goalPos.z-b.z)),-.2,.2);
  if(!G.inputLocked||COMBAT.storyAnchor)b.step(dt);
  E.state=b.mode==='ground'?'down':b.mode==='seat'||b.mode==='stagger'?'stand':b.mode;
  if(E.state==='down')E.down=E.down||{type:'floor',stay:10};
@@ -10639,6 +10640,19 @@ const SLASH_BUDGET=.90; // base damage available to one cut, replenished during 
 // 멈춤(히트스톱) 길이: 이 동안 맞은 모습 그대로 멈춰 있다
 const STOP={hand:{jab:.036,hook:.05,upper:.058,shove:.05},knife:{stab:.045,slash:.014},gun:{shot:.018}};
 const WORDS={jab:['퍽!','빡!','뻑!'],hook:['퍼억!','빠악!'],upper:['빠악!','뻐억!'],body:['퍽!','뻑!','퍼억!'],stab:['푹!','쑤욱!'],slash:['촤악!','쫘악!']};
+/* 몸이 밀리고 도는 쪽: 맞은 자리가 몸의 가운데 선에서 왼쪽이면 왼쪽, 오른쪽이면 오른쪽(누워 있을 때도 그 몸 기준).
+ * 카메라는 몸보다 조금 오른쪽에 서 있어서, 바라본 방향을 그대로 쓰면 어디를 때려도 왼쪽으로 미는 힘이 섞인다.
+ * 그래서 많이 때릴수록 몸이 한쪽으로만 돌아가 반대쪽을 때릴 수 없었다 */
+const _pushX=V3();
+function combatPush(E,info,kind,s,extra){
+ const push=info.dir.clone(),b=E.combat;
+ if(!extra.stomp){
+  _pushX.set(1,0,0).applyQuaternion(E.root.quaternion);
+  push.x=((info.point.x-b.x)*_pushX.x+(info.point.z-b.z)*_pushX.z)/Math.max(.5,info.point.distanceTo(camera.position));
+ }
+ if(kind==='hook')push.x-=s*1.15;else if(kind==='upper')push.y+=1.3;
+ return push.normalize();
+}
 function resolveHit(tool,kind,info,side,extra={}){
  const E=G.E;if(!E||!info||G.inputLocked)return {hit:false};
  const gaugeEligible=combatActive(E)||E.state==='stand';
@@ -10665,7 +10679,7 @@ function resolveHit(tool,kind,info,side,extra={}){
  if(G.free&&tool==='knife'&&kind==='slash')FREE.waistSlash(info,extra);
  if(firstStrike)firstStrikeLine();
  // 되살림이 미뤄져 있는 동안(5%에서 누워 있을 때)은 맞아도 균형이 안 깎인다: 일어나는 길에 다시 쓰러지지 않고 서자마자 컷씬으로 간다
- if(combatActive(E)&&!r.halo&&!G.revivalPending){E.combat.hit({kind:extra.stomp?'stomp':kind,dx:dir.x,dz:extra.stomp?0:dir.z,power,blocked:r.blocked});}
+ if(combatActive(E)&&!r.halo&&!G.revivalPending){const push=combatPush(E,info,kind,s,extra);E.combat.hit({kind:extra.stomp?'stomp':kind,dx:push.x,dz:extra.stomp?0:push.z,power,blocked:r.blocked});}
  G.hits++;
  const stop=((STOP[tool]||{})[kind]||.06)*(r.blocked?.75:1)+(r.big?.05:0);
  G.hitstop=Math.max(G.hitstop,extra.through||!accent?0:stop);
