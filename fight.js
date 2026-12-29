@@ -382,7 +382,7 @@ let booted=false;
 window.PaljaBoot=function(){
  if(booted)return;booted=true;
  const st=document.createElement('style');st.id='fight-style';st.textContent=FIGHT_CSS;document.head.appendChild(st);
- const box=document.createElement('div');box.innerHTML=FIGHT_HTML.trim();document.body.appendChild(box.firstElementChild);
+ const box=document.createElement('div');box.innerHTML=(window.HG_MILD&&window.HGTteokHTML?window.HGTteokHTML(FIGHT_HTML):FIGHT_HTML).trim();document.body.appendChild(box.firstElementChild);
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('width','0');svg.setAttribute('height','0');svg.setAttribute('aria-hidden','true');svg.style.position='absolute';
  svg.innerHTML='<defs>'+FIGHT_ICONS+'</defs>';document.body.appendChild(svg);
  try{runGame();}
@@ -401,6 +401,7 @@ window.PaljaBoot=function(){
 };
 
 function runGame(){
+let TT=null;// 한국 전용 버전(tteok.js)이 있을 때만 채워진다. 없으면 아래 TT 줄은 전부 지나친다
 /* ===== 2. 공용 도구 ===== */
 if(!THREE.Object3D.prototype.removeFromParent)THREE.Object3D.prototype.removeFromParent=function(){if(this.parent)this.parent.remove(this);return this;};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -1493,7 +1494,7 @@ const AUDIO=(()=>{
  // 「뭘 꼬라봐 씨발아」: 엔딩의 그 눈에 대고 뱉는 내 한마디. 내 인사와 같은 목소리로 미리 녹음한 것
  function loadRetortVoice(){
   if(!ctx)return Promise.resolve(null);
-  if(!retortLoad){const ac=ctx;retortLoad=fetch('assets/player-retort-ko.mp3').then(r=>{if(!r.ok)throw new Error('voice load');return r.arrayBuffer();}).then(data=>ac.decodeAudioData(data)).then(b=>retortBuffer=b).catch(()=>null);}
+  if(!retortLoad){const ac=ctx;retortLoad=fetch(globalThis.HG_MILD?'assets/player-retort-ko-beep.mp3':'assets/player-retort-ko.mp3').then(r=>{if(!r.ok)throw new Error('voice load');return r.arrayBuffer();}).then(data=>ac.decodeAudioData(data)).then(b=>retortBuffer=b).catch(()=>null);}
   return retortLoad;
  }
  function speakTTS(text){
@@ -2139,6 +2140,7 @@ const AUDIO=(()=>{
   combatLineReady(text){return ready()&&volumes.voice>0&&!!combatClips[text]?.buffer;},
   haloCrack,haloBuzz,haloLand,haloTap,hiss,coin,coinGush,rip,peel,chop,squelch,pop,boneOut,scaleSet,unmask,pat,slap,behead,skullCrush,jawRip,blowout,snip,jawPop,setJawGone,ui(){if(!ready())return;const t=ctx.currentTime,o=out(0,.02);osc(o,t,{f0:880,f1:660,dur:.04,peak:.12,type:'triangle'});},
   get ctx(){return ctx;},get baked(){return SFX;},get reactionStats(){return {loaded:!!bankBuffer,bankBytes:bankBuffer?bankBuffer.length*bankBuffer.numberOfChannels*4:0,active:reactionLive.length,count:reactionNames.reduce((n,k)=>n+(SFX['v:'+k]||[]).length,0),bytes:reactionNames.reduce((n,k)=>n+(SFX['v:'+k]||[]).reduce((b,x)=>b+x.length*4,0),0)};},
+  get kit(){return {out,drive,env,osc,nz,clicks,ring,ready,track,noise,bus};},
   // 점검용: 바로 내는 소리를 파일처럼 뽑아 본다(크기 그대로)
   render(name,args,dur){if(!ctx)return Promise.resolve(null);const api=this;return bakeOne(()=>api[name](...(args||[])),dur||1,true);}};
 })();
@@ -3820,7 +3822,7 @@ const CROWD=(()=>{
   mood(p,polite?'concern':v.look>.2?'scorn':'normal');
   armPose(p,'L',ARMS.hold,1);armPose(p,'R',ARMS.hold,1);gripPaper(p,'hold',1);
  }
- return {root,people,congregationView,witness,releaseWitnesses,poseWitness,reset,update,hide,grabStart,wallStart,witnessHit,reviveStart,gatherStart,impact,restamp,cheer,sides,handTarget,get mode(){return state.mode;},get rev(){return rev;}};
+ return {root,people,congregationView,witness,releaseWitnesses,poseWitness,reset,update,hide,grabStart,wallStart,witnessHit,reviveStart,gatherStart,impact,restamp,cheer,sides,handTarget,get mode(){return state.mode;},get rev(){return rev;},get kit(){return {goTo,stance,sched,later,setMode,clearEvents,showAll,talkLines,placeArmIK,expression,mood,state,rev,grab,grabbers,SIDES,KNEEL,REV_SHIFT,LINES,VOICE};}};
 })();
 
 /* 운명을 받아들인 자리: 같은 추종자들 틈, 손에 남은 내 운세. */
@@ -9953,7 +9955,7 @@ const VM=(()=>{
      h.q.copy(a.Q1);}
     else if(t<a.total){
      // 얼굴 앞에서 빨리 빠진다: 아래·바깥으로 휘며 제자리로
-     const u=(t-c-d2)/d3,e=easeOut3(u);
+     const u=(t-c-d2)/d3,e=a.ease?a.ease(u):easeOut3(u);
      tmpP.copy(a.target).addScaledVector(a.fwd,hit?-.06*SC:0);
      tv3.copy(h.p);h.p.copy(tmpP).lerp(tv3,e);h.p.y-=Math.sin(e*PI)*.08*SC;h.p.x+=a.s*Math.sin(e*PI)*.05*SC;
      tmpQ.copy(a.Q1).slerp(h.q,e);h.q.copy(tmpQ);}
@@ -9977,9 +9979,9 @@ const VM=(()=>{
       const k=easeOut(Math.min(1,u*1.7));hand=tv.copy(a.hand1).addScaledVector(a.dir1,k*a.pen);setClip(a.target,a.dir1);
      }else hand=tv.copy(a.hand1).addScaledVector(a.dir1,Math.sin(u*PI)*(hard?-.035:.05)*SC);}
     else{
-     const u=(t-c-d2)/d3,e=easeOut3(u);dir=tv2.copy(a.dir1).lerp(RDIR,e).normalize();
+     const u=(t-c-d2)/d3,e=a.ease?a.ease(u):easeOut3(u);dir=tv2.copy(a.dir1).lerp(RDIR,e).normalize();
      if(hit&&!hard){// 뽑는다: 처음엔 날을 빼내고(피가 왈칵), 그다음 제자리로
-      const out=Math.min(1,u*2.6);hand=tv3.copy(a.hand1).addScaledVector(a.dir1,a.pen*(1-easeOut(out)));hand=tv.copy(hand).lerp(h.p,e*e);
+      const out=a.slip?a.slip(u):Math.min(1,u*2.6);hand=tv3.copy(a.hand1).addScaledVector(a.dir1,a.pen*(1-easeOut(out)));hand=tv.copy(hand).lerp(h.p,e*e);
       // 날끝이 아직 몸 안에 있으면 계속 가린다
       tv3.copy(hand).addScaledVector(dir,reach);if(a.dir1.dot(tv3)>a.dir1.dot(a.target))setClip(a.target,a.dir1);
       if(!a.pulled&&u>.06){a.pulled=true;if(st.onPull)st.onPull(a);}
@@ -10025,7 +10027,7 @@ const VM=(()=>{
  // 그린 뒤에 수명을 깎는다. 느린 프레임에서도 첫 불꽃은 반드시 한 번 보인다.
  function afterRender(dt){st.flash=Math.max(0,st.flash-dt);}
  setTool('hand');
- return {root,st,grip,setTool,setScale,attack,fire,reload,slashStart,slashMove,slashEnd,update,afterRender,reset,computeRest,lowerHands,raiseHands,KREST,setGrab,shakeOff,handPos,anchorPos,at:(nx,ny,d)=>at(nx,ny,d),get busy(){return st.acts.length>0;}};
+ return {root,st,grip,setTool,setScale,attack,fire,reload,slashStart,slashMove,slashEnd,update,afterRender,reset,computeRest,lowerHands,raiseHands,KREST,setGrab,shakeOff,handPos,anchorPos,at:(nx,ny,d)=>at(nx,ny,d),get busy(){return st.acts.length>0;},get parts(){return {R,L,H,M,knife,gun,grabHand,buildHand,GUN_M,TAN,KREACH};}};
 })();
 onCamUnit=VM.setScale;VM.setScale(CAM.unit);
 const _fz=V3(0,0,1),_aimRest=V3(-.04,.12,-1).normalize();
@@ -11480,6 +11482,7 @@ const TROPHIES=(()=>{
   return {name:'trophy-'+outfit+(PREF.deform?'':'-plain'),spec:Object.assign({outfit},face)};
  }
  async function loadCardArt(layout){
+  if(C.skin)return C.skin.art(layout,nextFrame);
   const wanted=new Map();
   for(const head of layout.heads)if(!head.empty){const p=portraitFor(head);head.art=p.name;if(!wanted.has(p.name))wanted.set(p.name,p.spec);}
   const names=[...wanted.keys()];
@@ -11658,6 +11661,7 @@ const TROPHIES=(()=>{
   for(let i=0;i<5;i++){const x=r()*W;g.lineWidth=.6+r();g.beginPath();g.moveTo(x,r()*300);g.lineTo(x+(r()-.5)*6,700+r()*650);g.stroke();}
  }
  function drawCard(layout,text,art){
+  if(C.skin)return C.skin.draw(layout,text,art,{canvasOf,drawText,textWidth});
   const canvas=canvasOf(W,H),g=canvas.getContext('2d'),blood=PREF.blood!==false;
   g.fillStyle='#090a0a';g.fillRect(0,0,W,H);
   drawField(g,art.field,layout.horizon);
@@ -11705,7 +11709,7 @@ const TROPHIES=(()=>{
    const card=drawCard(layout,text,art);const result=await new Promise((resolve,reject)=>card.canvas.toBlob(b=>b?resolve(b):reject(new Error('PNG')),'image/png'));
    if(!opened||ticket!==serial)return;
    url=URL.createObjectURL(result);img.src=url;img.hidden=false;
-   img.alt='족친 천지신명 '+total+'놈. 구름 낀 밤 들판의 장대에 꽂힌 랩틸리언 머리 '+layout.n+'개'+(layout.pages>1?' ('+(page+1)+' / '+layout.pages+'장)':'')+'.';
+   img.alt=C.skin?C.skin.alt(total):'족친 천지신명 '+total+'놈. 구름 낀 밤 들판의 장대에 꽂힌 랩틸리언 머리 '+layout.n+'개'+(layout.pages>1?' ('+(page+1)+' / '+layout.pages+'장)':'')+'.';
    save.href=url;save.download='족친천지신명_'+total+'놈'+(layout.pages>1?'_'+(page+1):'')+'.png';save.hidden=false;status.textContent='';
   }catch(error){if(opened&&ticket===serial){status.textContent='사진을 만들지 못했어요. 닫았다가 다시 눌러 주세요.';console.warn('Trophy image failed',error);}}
  }
@@ -11755,7 +11759,7 @@ $('#againBtn').addEventListener('click',()=>{AUDIO.unlock();AUDIO.ui();retortAnd
 $('#freeBtn').addEventListener('click',async()=>{
  const b=$('#freeBtn'),err=$('#freeEntryError');if(G.retorting||b.disabled)return;
  const controls=[$('#againBtn'),$('#trophyBtn')],disabled=controls.map(el=>el.disabled);
- b.disabled=true;b.setAttribute('aria-busy','true');b.textContent='공장 들어가는 중…';err.hidden=true;
+ b.disabled=true;b.setAttribute('aria-busy','true');b.textContent=window.HG_MILD?'떡집 들어가는 중…':'공장 들어가는 중…';err.hidden=true;
  controls.forEach(el=>el.disabled=true);
  try{
   AUDIO.unlock();AUDIO.ui();
@@ -11765,7 +11769,7 @@ $('#freeBtn').addEventListener('click',async()=>{
  }catch(error){
   if(!$('#fight').hidden){showAgain();err.textContent='화면을 열지 못했습니다. 다시 눌러 주세요.';err.hidden=false;}
  }finally{
-  b.disabled=false;b.removeAttribute('aria-busy');b.textContent='천지신명 정육공장';
+  b.disabled=false;b.removeAttribute('aria-busy');b.textContent=window.HG_MILD?'천지신명 떡집':'천지신명 정육공장';
   controls.forEach((el,i)=>el.disabled=disabled[i]);
  }
 });
@@ -11946,7 +11950,7 @@ $('#offerPaper').addEventListener('click',e=>{
 });
 /* ===== 9. 천지신명 정육공장: 따로 뺀 fight-free.js에 이 파일의 내부 도구를 넘겨 연결한다 =====
  * 모드의 내용은 전부 fight-free.js에 있다. 그 파일이 없으면 본편은 그대로 돌고 「천지신명 정육공장」 버튼만 숨긴다. */
-const FREE_MOD=window.FateFree?window.FateFree.create({THREE,scene,camera,G,CAM,VM,AUDIO,BLOOD,CHUNKS,PROGRESS,PREF,OUTFITS,HINTS,GEO,HEADGEO,COMBAT_STAGE,Emperor,Spring,P,STAND,poseCopy,poseLerp,combatInit,combatActive,combatVoiceReset,wireEmperor,metalEnv,mk,grp,STD,col,cylGeo,sphereGeo,mergeMeshes,mirrorX,canvasTex,V3,rnd,clamp,lerp,smooth,damp,easeIn,backOut,PI,TAU,UP,$,hint,flash,camHit,clearPointers,clearCombatAccent,clearTalk,focusCanvas,deityHasReptileVoice,MOBILE_GPU,lite:()=>lite}):null;
+const FREE_MOD=window.FateFree?window.FateFree.create({THREE,scene,camera,G,CAM,VM,AUDIO,BLOOD,CHUNKS,PROGRESS,PREF,OUTFITS,HINTS,GEO,HEADGEO,COMBAT_STAGE,Emperor,Spring,P,STAND,poseCopy,poseLerp,combatInit,combatActive,combatVoiceReset,wireEmperor,metalEnv,mk,grp,STD,col,cylGeo,sphereGeo,mergeMeshes,mirrorX,canvasTex,V3,rnd,clamp,lerp,smooth,damp,easeIn,backOut,PI,TAU,UP,$,hint,flash,camHit,clearPointers,clearCombatAccent,clearTalk,focusCanvas,deityHasReptileVoice,MOBILE_GPU,lite:()=>lite,shop:window.HG_MILD&&window.HGTteokShop||null}):null;
 const FREE=FREE_MOD?FREE_MOD.FREE:{begin(){},suspend(){},stage(){},update(){},flinch(){},shoveContact(){return false;},waistSlash(){},overflow(){return false;},camera(){return false;},state:{total:0}};
 const freeHangPose=FREE_MOD?FREE_MOD.hangPose:()=>{},freeWalkPose=FREE_MOD?FREE_MOD.walkPose:()=>{},FREE_FLOOR=FREE_MOD?FREE_MOD.FREE_FLOOR:8,FREE_DMG=FREE_MOD?FREE_MOD.FREE_DMG:.5;
 if(!FREE_MOD)$('#freeBtn').hidden=true;
@@ -12034,6 +12038,7 @@ updateCamera(dt);SBLOOD.update(dt);updateLag(dt);
  _cf.subVectors(CAM.look,camera.position);{const dl=_cf.length()||1;_cf.multiplyScalar(Math.max(0,dl-2.6)/dl);}
  gunL.position.set(camera.position.x+.15+_cf.x,camera.position.y-.1+_cf.y,camera.position.z-.3+_cf.z);
  if(G.time>hintUntil)$('#hint').classList.add('off');
+ if(TT)TT.update(sim,dt);
 }
 function render(dt=0){
  renderer.clear();
@@ -12154,7 +12159,7 @@ const FACTORY_PHOTO=(()=>{
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    if(!open||ticket!==serial)return;
    const blob=await captureFactoryPhoto();if(!open||ticket!==serial)return;
-   url=URL.createObjectURL(blob);img.src=url;img.hidden=false;save.href=url;save.download='천지신명_정육공장_'+FREE.state.total+'놈.png';save.hidden=false;status.textContent='';
+   url=URL.createObjectURL(blob);img.src=url;img.hidden=false;save.href=url;save.download=(G.shopName||'천지신명_정육공장_')+FREE.state.total+'놈.png';save.hidden=false;status.textContent='';
   }catch(error){if(open&&ticket===serial)status.textContent='사진을 만들지 못했어요. 닫았다가 다시 눌러 주세요.';console.warn('Factory photo failed',error);}
  }
  $('#freePhoto').addEventListener('click',show);$('#factoryPhotoClose').addEventListener('click',()=>close());
@@ -12167,6 +12172,7 @@ const FACTORY_PHOTO=(()=>{
 })();
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearPointers();crumpleRelease();AUDIO.stop(true);}else{last=performance.now();if(G.running){fitView();if(BEYOND.active){AUDIO.unlock();setTimeout(()=>{if(BEYOND.active&&!document.hidden)AUDIO.beyond();},250);}}}});
 
+if(window.HG_MILD&&window.HGTteok)TT=window.HGTteok({THREE,scene,vmScene,camera,vmCam,renderer,canvas,G,CAM,VM,AUDIO,BLOOD,CHUNKS,COINS,FX,FLESH,SLICE,SCULPT,BODYGEO,HEADGEO,Emperor,DynTube,Spring,Spring3,PREF,GEO,COMBAT,COMBAT_STAGE,CROWD,BUB,HINTS,OUTFITS,FREE,LINES,TROPHY_CARD,TROPHY_FIELD,trophyRng,HEADS,HEAD_FLESH,ARM_CHAIN,LEG_CHAIN,ARM_BASES,LIZ_DIM,REPTILE_MAPS,V3,rnd,pick,clamp,lerp,sat,smooth,damp,backOut,easeOut,easeOut3,easeIn,mk,grp,STD,col,canvasTex,sphereGeo,cylGeo,capsuleGeo,mergeMeshes,mergeChildren,taperTube,PI,TAU,UP,$,$$,pickAt,pickAll,pickList,resolveHit,combatActive,camHit,flash,hint,setTool,visibleChain});
 warmCombatAssets();
 window.PaljaGame={enter,leave,pause,prepare,peek,pull,arrive,paperRect(){return SUBMISSION.rect();},unlock(primed){AUDIO.unlock(primed);},get stage(){return INTRO.stage;},fonts(){BUB.preload();},
  tick(dt=1/60,draw=true){step(dt);if(draw)render(dt);},

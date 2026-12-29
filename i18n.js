@@ -81,7 +81,7 @@
     if ((m=s.match(/^([^\s]+) (\d+°.*|[\d.]+%|\d+개|겉에 없음)$/)) && direct(m[1])) return direct(m[1])+' '+recurse(m[2]);
     if ((m=s.match(/^([가-힣]+)·([가-힣]+) (합|육각|사각|삼각|대립)$/))) return [recurse(m[1]),recurse(m[2])].join(' · ')+' — '+recurse(m[3]);
     if ((m=s.match(/^([甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥]+) (.+)$/))) return m[1]+' '+recurse(m[2]);
-    if ((m=s.match(/^(족친 천지신명|걸어 둔 천지신명) ([\d,]+)놈$/))) return format(m[1]+' {0}놈',m[2]);
+    if ((m=s.match(/^(족친 천지신명|걸어 둔 천지신명|포장한 천지신명) ([\d,]+)놈$/))) return format(m[1]+' {0}놈',m[2]);
     if ((m=s.match(/^족친 기록 ([\d,]+)명을 지울까요\?$/))) return format('족친 기록 {0}명을 지울까요?',m[1]);
     if ((m=s.match(/^사주 흐름의 적용 (.+)$/))) return direct('사주 흐름의 적용')+' · '+recurse(m[1]);
     if ((m=s.match(/^(.+) · 다음 전환 (.+)$/))) return recurse(m[1])+' '+direct('· 다음 전환')+' '+recurse(m[2]);

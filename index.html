@@ -4110,6 +4110,14 @@ window.addEventListener('popstate',()=>{
  if(!$('result-screen').hidden||!$('loading-screen').hidden){stopLoading();showScreen('input-screen');}
 });
 const screens=['input-screen','loading-screen','result-screen'];
+// 한국 전용 버전의 글상자(/arcade/region.js)가 화면마다 단추·글씨를 덮지 않게 자리를 옮긴다
+if(window.HG_MILD){const st=document.createElement('style');st.textContent=':root{--hg-sign-top:6px}'+
+ ':root:has(#result-screen:not([hidden])){--hg-sign-top:66px;--hg-sign-left:calc(100% - 162px)}'+
+ ':root:has(#fight:not([hidden])){--hg-sign-top:calc(env(safe-area-inset-top,0px) + 80px);--hg-sign-left:calc(50% - 75px)}'+
+ '@media(min-width:900px){:root:has(#fight:not([hidden])){--hg-sign-top:24px;--hg-sign-left:72px}}'+
+ '@media(orientation:landscape) and (max-height:520px){:root:has(#fight:not([hidden])){--hg-sign-top:80px;--hg-sign-left:calc(env(safe-area-inset-left,0px) + 12px)}}'+
+ '@media(max-width:899px) and (min-height:521px),(max-width:899px) and (orientation:portrait){:root:has(#fight.free-mode:not([hidden])){--hg-sign-top:calc(env(safe-area-inset-top,0px) + 110px);--hg-sign-left:8px}:root:has(#fight:not([hidden]) .modal:not([hidden])){--hg-sign-top:calc(env(safe-area-inset-top,0px) + 12px);--hg-sign-left:calc(50% - 114px)}}'+
+ ':root:has(#fight.accepting-fate:not([hidden])){--hg-sign-top:calc(env(safe-area-inset-top,0px) + 12px);--hg-sign-left:calc(50% - 114px)}';document.head.appendChild(st);}
 let current=null,resultScroll=0,periodJob=null;
 function cancelPeriodJob(){if(periodJob&&periodJob.cancel)periodJob.cancel();periodJob=null;}
 function showScreen(id){if(id==='input-screen')cancelPeriodJob();screens.forEach(s=>$(s).hidden=s!==id);if(id!=='result-screen'){clearTimeout(MONTH_VIEW.timer);fateOff();}document.body.style.overflow='';window.scrollTo(0,0);if(id==='result-screen')scheduleEdge();}
@@ -5756,8 +5764,9 @@ function loadFight(){
    .then(()=>loadScript(['fight-motion.js?v=20261228-turn'],()=>!!window.FateMotion))
    .then(()=>loadScript(['ceremonial-staff.js'+v],()=>!!window.CeremonialStaff))
    .then(()=>loadScript(['throne-plaque.js?v=20261212-lettering'],()=>!!window.ThronePlaque))
-   .then(()=>loadScript(['fight-free.js'+v],()=>!!window.FateFree))
-   .then(()=>loadScript(['fight.js?v=20261228-turn'],()=>!!window.PaljaBoot))
+   .then(()=>loadScript(['fight-free.js?v=20261229-dress'],()=>!!window.FateFree))
+   .then(()=>window.HG_MILD?loadScript(['tteok.js?v=20261229'],()=>!!window.HGTteok):0)
+   .then(()=>loadScript(['fight.js?v=20261229-tteok'],()=>!!window.PaljaBoot))
    .catch(error=>{fightScripts=null;throw error;});
  }
  return fightScripts;
@@ -5993,10 +6002,10 @@ $('fate-go').addEventListener('click',()=>{
 });
 // 「천지신명 정육공장」: 천지신명을 한 번이라도 끝까지 족친(엔딩을 본) 뒤에만 첫 화면에 나온다
 function freeUnlocked(){try{return Number(localStorage.getItem('palja.defeated'))>0;}catch(_){return false;}}
-function syncFreeEnter(){$('freeEnter').hidden=!freeUnlocked();}
+function syncFreeEnter(){$('freeEnter').hidden=!freeUnlocked();if(window.HG_MILD&&!$('freeEnter').disabled)$('freeEnter').textContent='천지신명 떡집';}
 async function enterFree(){
  const b=$('freeEnter'),err=$('freeEnterError');if(b.disabled)return;
- b.disabled=true;b.setAttribute('aria-busy','true');b.textContent='공장 들어가는 중…';err.hidden=true;
+ b.disabled=true;b.setAttribute('aria-busy','true');b.textContent=window.HG_MILD?'떡집 들어가는 중…':'공장 들어가는 중…';err.hidden=true;
  let primed=null;
  try{
   // 소리 재생 권한은 이 누름에서 받아 둔다(파일을 받는 동안 권한이 끝날 수 있다)
@@ -6015,7 +6024,7 @@ async function enterFree(){
   err.textContent='화면을 열지 못했습니다. '+String(error&&error.message||error).slice(0,120);err.hidden=false;
  }finally{
   if(primed)primed.close().catch(()=>{});
-  b.disabled=false;b.removeAttribute('aria-busy');b.textContent='천지신명 정육공장';
+  b.disabled=false;b.removeAttribute('aria-busy');b.textContent=window.HG_MILD?'천지신명 떡집':'천지신명 정육공장';
  }
 }
 $('freeEnter').addEventListener('click',enterFree);

@@ -121,7 +121,8 @@ function createHeapContact(THREE,root,capacity,now=()=>performance.now()){
 function create(D){
 const {THREE,scene,camera,G,CAM,VM,AUDIO,BLOOD,CHUNKS,PROGRESS,PREF,OUTFITS,HINTS,GEO,HEADGEO,COMBAT_STAGE,Emperor,Spring,P,STAND,poseCopy,poseLerp,combatInit,combatActive,combatVoiceReset,wireEmperor,metalEnv,mk,grp,STD,col,cylGeo,sphereGeo,mergeMeshes,mirrorX,canvasTex,V3,rnd,clamp,lerp,smooth,damp,easeIn,backOut,PI,TAU,UP,$,hint,flash,camHit,clearPointers,clearCombatAccent,clearTalk,focusCanvas,deityHasReptileVoice,MOBILE_GPU}=D;
 const lite=D.lite; // 성능 단계(0 보통 · 1~2 낮춤)는 fight.js가 실행 중에 바꾸므로 함수로 받는다
-const HUNG_STORE='palja.hung';
+const SHOP=D.shop?D.shop(D):null; // 다른 꾸밈새(없으면 아래 그대로)
+const HUNG_STORE=SHOP?SHOP.store+'.hung':'palja.hung';
 const FREE_FLOOR=8;      // 원없이 족치기에서 버팀 값이 내려가는 바닥(죽지 않는다)
 const FREE_DMG=.5;       // 본편보다 천천히 무너진다
 // 갈고리에 걸려 늘어진 자세(뿌리 기준). 고개와 팔다리가 힘없이 처진다
@@ -133,7 +134,7 @@ function freeHangPose(E,out){
  poseLerp(h.from,h.pose||HANG_POSE,u,out);
  out.tx=lerp(h.from.tx,h.x,u);out.tz=lerp(h.from.tz,h.z,u)-h.back;
  out.ty=lerp(h.from.ty,h.lift,u)-h.sag;
- out.rx=lerp(h.from.rx,.2,u)+h.swing;out.ry=lerp(h.from.ry,0,u);out.rz=lerp(h.from.rz,0,u)+h.swingZ;
+ out.rx=lerp(h.from.rx,SHOP?0:.2,u)+h.swing;out.ry=lerp(h.from.ry,0,u);out.rz=lerp(h.from.rz,0,u)+h.swingZ;
  // 들려 올라가는 동안은 살아서 버둥댄다. 꿰이고 나면 잦아든다
  const k=h.kick*u;
  if(k>.01){
@@ -180,13 +181,13 @@ const FREE=(()=>{
   for(let i=0;i<23;i++){g.fillStyle='rgba(12,22,35,.65)';g.beginPath();g.ellipse(13+r()*102,15+r()*98,1+r()*3,1+r()*5,r()*TAU,0,TAU);g.fill();}
  });
  const poolMat=STD('#778392',{map:poolTex,transparent:true,depthWrite:false,roughness:.86,metalness:0,opacity:.85});
- const CHAIN=.57;
+ const CHAIN=SHOP?SHOP.CHAIN:.57;
  // 방: 옥좌 없는 넓은 냉장실. 레일 네 줄이 화면 안쪽(−z)으로 멀리 뻗고, 걸린 몸은 그 레일을 따라 한 줄로 늘어선다(도축장 레일).
  // 새로 걸리는 몸이 맨 앞 칸으로 들어오면 그 줄 전체가 한 칸씩 안쪽으로 밀린다
- const HOOK_Y=2.15,RAIL_Y=HOOK_Y+CHAIN;
+ const HOOK_Y=SHOP?SHOP.HOOK_Y:2.15,RAIL_Y=HOOK_Y+CHAIN;
  // 레일은 내 바로 양옆 두 줄뿐이다. 가운데에서 한 줄까지의 거리는 화면 비율에 맞춘다(rowHalf): 세로로 긴 폰에서는 좁혀서 첫 칸의 몸이 화면 안에 다 들어오게
  const ROW_BASE=1.05,ROWX=[-ROW_BASE,ROW_BASE];
- const ROW_Z0=-2.0,ROW_DZ=.8,ROW_CAP=48,HALL_END=-46,HALL_W=2.5,CEIL=4.7,KEEP=ROWX.length*ROW_CAP;
+ const ROW_Z0=-2.0,ROW_DZ=SHOP?SHOP.DZ:.8,ROW_CAP=SHOP?SHOP.CAP:48,HALL_END=-46,HALL_W=2.5,CEIL=4.7,KEEP=ROWX.length*ROW_CAP;
  function rowHalf(){
   const a=innerWidth/Math.max(1,innerHeight),dist=(a<1?Math.max(2.55,1.7/a):3.05)+1.0-ROW_Z0; // 평소 구도에서 카메라~첫 칸 거리
   return clamp(dist*Math.tan(camera.fov*PI/360)*a-.47,.72,1.2);
@@ -196,7 +197,7 @@ const FREE=(()=>{
   hook:new THREE.TorusGeometry(.058,.0115,7,16,PI*1.3),shank:cylGeo(.0115,.0115,.1,6),tip:new THREE.ConeGeometry(.0115,.05,6),
   pool:new THREE.CircleGeometry(.34,24)};
  for(const k in GEOS)GEOS[k].userData.shared=true;
- const S={on:false,wipe:false,total:0,items:[],lines:ROWX.map(()=>[]),seq:null,reviving:false,railsOn:false,railDrop:null,ui:'',slides:[],jobs:[],gen:0,stageOn:false,tool:'',view:false,viewHidden:[]};
+ const S={on:false,wipe:false,total:0,items:[],lines:ROWX.map(()=>[]),seq:null,reviving:false,railsOn:false,railDrop:null,ui:'',slides:[],jobs:[],gen:0,stageOn:false,tool:'',view:false,viewHidden:[],shop:SHOP};
  const _v=V3(),_v2=V3(),_m=new THREE.Matrix4();
 
  /* ---- 방: 어두운 도살장 ---- */
@@ -318,11 +319,12 @@ const FREE=(()=>{
     (!near&&n%3===1?tBad:tOn).push(mk(new THREE.BoxGeometry(.11,.04,1.5),tubeOn,hall,{p:[x,CEIL-.05,z],cast:false,receive:false}));}}
   if(tOn.length)merge(tOn,tubeOn,hall);if(tBad.length)merge(tBad,tubeBad,hall);
   hall.add(hallFill,hallFill.target,lamp,lamp.target,...tubeLights);
+  if(S.shop)S.shop.hall({hall,rails,HALL_W,HALL_END,CEIL,zc,zl,wallMat,endMat,ceilMat,gm,tubeOn,tubeBad,hallFill,lamp,tubeLights,HEMI_I,FILL_I,bgCol,TUBE_COL,iron,ironD,capMat});
  })();
  // 형광등 깜빡임: 몇 초에 한 번, 불량 등이 두어 번 껌뻑이고 그 등 밑의 빛도 같이 꺼졌다 켜진다(방 전체 밝기도 아주 살짝 따라 흔들린다)
  const FL={v:1,t:3,n:0};
  function flicker(dt){
-  FL.t-=dt;
+  FL.t=S.shop?9:FL.t-dt;
   if(FL.t<=0){
    if(FL.n>0){FL.n--;FL.v=FL.v>.6?rnd(.12,.45):1;FL.t=FL.n?rnd(.03,.1):rnd(2.5,7);if(!FL.n)FL.v=1;}
    else{FL.n=2*(1+(Math.random()*3|0));FL.t=0;}
@@ -361,6 +363,7 @@ const FREE=(()=>{
     // 바닥에서 되비친 옅은 빛: 턱 밑·눈두덩이 새까맣게 죽지 않게 한다
     bounce.color.copy(col('#c2c7b4'));bounce.position.set(0,.3,2.5);bounce.intensity=.12;
    }
+   if(S.shop)S.shop.lit(LIT);
    if(floorMat&&floorKeep==null){floorKeep=floorMat.roughness;floorMat.roughness=.94;}
    viewK=0;
    if(G.E)factoryLook(G.E);
@@ -394,6 +397,7 @@ const FREE=(()=>{
  }
  function rng(seed){let s=(seed>>>0)||1;return ()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};}
  function hangingPose(seed){
+  if(S.shop)return S.shop.pose(rng(seed),P());
   const r=rng(seed),p=P();poseCopy(HANG_POSE,p);
   p.nF=.37+r()*.2;p.hF=.32+r()*.24;p.hR=(r()-.5)*.48;p.hT=(r()-.5)*.35;
   p.LsF=.02+r()*.15;p.RsF=.02+r()*.15;p.LsA=.06+r()*.13;p.RsA=.06+r()*.13;
@@ -437,7 +441,7 @@ const FREE=(()=>{
  function template(){
   if(TPL)return TPL;
   const E=new Emperor(null,0);E.root.visible=false;
-  const pose=P();poseCopy(HANG_POSE,pose);pose.rx=.2;E.rootPos.set(0,0,0);E.applyPose(pose);E.root.updateMatrixWorld(true);
+  const pose=P();poseCopy(S.shop?S.shop.pose(()=>.5,P()):HANG_POSE,pose);pose.rx=S.shop?0:.2;E.rootPos.set(0,0,0);E.applyPose(pose);E.root.updateMatrixWorld(true);
   const ap=attachPoint(E,V3()),keyOf=new Map();for(const k in E.M)if(E.M[k])keyOf.set(E.M[k],k);
   const skip=new Set([E.crown,E.halo&&E.halo.root,E.tablet,E.tabletMesh].filter(Boolean));
   const raw={},v=V3();
@@ -462,6 +466,7 @@ const FREE=(()=>{
   return TPL={parts,joint,tris};
  }
  function palette(look){
+  if(S.shop)return S.shop.palette(OUTFITS[look%OUTFITS.length]);
   const o=OUTFITS[look%OUTFITS.length];
   return [dimColor(o.cloth[1],.74,.25),dimColor(o.cloth[0],.74,.25),dimColor(o.inside,.8,.2),dimColor(o.shirt,.62,.3),dimColor('#a3322c',.7,.3),dimColor(o.pants,.85,.15),
    dimColor('#dcc3b4',.74,.3),col('#131316'),dimColor('#d8cfbb',.66,.2),dimColor(o.gold,.62,.3),col('#17120f'),col('#17348c'),dimColor('#8f8a80',.6,.3)];
@@ -535,6 +540,7 @@ const FREE=(()=>{
   * 일반 모형으로 갈아 끼우는 게 아니라 같은 몸을 가볍게 만든 것이라 실루엣·상처·잘린 자리·핏자국이 그대로 남는다.
   * 여러 프레임에 나눠 처리하고(프레임당 몇 ms), 결과는 IndexedDB에 넣어 다음에 들어와도 그 모습으로 걸려 있게 한다. */
  const snapMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.97,metalness:0,side:THREE.DoubleSide});
+ if(S.shop)S.shop.solid(snapMat,proxyMat);
  const LIN=new Float32Array(256);for(let i=0;i<256;i++)LIN[i]=Math.pow(i/255,2.2);
  const TEXS=new Map();
  function texData(t){
@@ -573,7 +579,7 @@ const FREE=(()=>{
    const g=o.geometry,A=g.attributes.position,U=g.attributes.uv,VC=mat.vertexColors?g.attributes.color:null;
    o.updateWorldMatrix(true,false);job.space.updateWorldMatrix(true,false);
    work=job.meshWork={g,A,U,VC,mat,td:U?texData(mat.map):null,m:new THREE.Matrix4().copy(job.space.matrixWorld).invert().multiply(o.matrixWorld),
-    base:job.n,w:blood?4:1,alpha:new Uint8Array(A.count),v:0,t:0,vcScale:VC&&VC.normalized&&VC.array instanceof Uint8Array?1/255:1};
+    base:job.n,w:blood?4:1,alpha:new Uint8Array(A.count),v:0,t:0,vcScale:VC&&VC.normalized&&VC.array instanceof Uint8Array?1/255:1,tint:g.attributes.aDmg&&mat.userData&&mat.userData.tint||null};
   }
   const {g,A,U,VC,mat,td,m,base,w,alpha,vcScale}=work,c=mat.color,P=job.pos,C=job.col,W=job.wt;
   while(work.v<A.count){const i=work.v++;
@@ -586,6 +592,7 @@ const FREE=(()=>{
    }
    if(VC){r*=VC.getX(i)*vcScale;gg*=VC.getY(i)*vcScale;b*=VC.getZ(i)*vcScale;}
    alpha[i]=opacity>=Math.max(.1,mat.alphaTest||0)?1:0;
+   if(work.tint){const t=work.tint(o,i,A,r,gg,b);r=t[0];gg=t[1];b=t[2];}
    C.push(r,gg,b);W.push(alpha[i]?w:0);
    if(!(work.v&255)&&performance.now()>until)return false;
   }
@@ -814,7 +821,7 @@ const FREE=(()=>{
  /* 저장: 본뜬 몸·조각은 IndexedDB에 둔다(없거나 막혀 있으면 이번 판에서만 유지) */
  const DB=(()=>{
   let pr=null;
-  const open=()=>pr||(pr=new Promise(res=>{try{const r=indexedDB.open('palja-free',1);r.onupgradeneeded=()=>{try{r.result.createObjectStore('snap');}catch(_){}};r.onsuccess=()=>res(r.result);r.onerror=r.onblocked=()=>res(null);}catch(_){res(null);}}));
+  const open=()=>pr||(pr=new Promise(res=>{try{const r=indexedDB.open(S.shop?S.shop.db:'palja-free',1);r.onupgradeneeded=()=>{try{r.result.createObjectStore('snap');}catch(_){}};r.onsuccess=()=>res(r.result);r.onerror=r.onblocked=()=>res(null);}catch(_){res(null);}}));
   const tx=(mode,fn)=>open().then(db=>db?new Promise(res=>{try{const t=db.transaction('snap',mode),rq=fn(t.objectStore('snap'));t.oncomplete=()=>res(rq?rq.result:null);t.onerror=t.onabort=()=>res(null);}catch(_){res(null);}}):null);
   return {put:(k,v)=>tx('readwrite',st=>st.put(v,k)),get:k=>tx('readonly',st=>st.get(k)),del:k=>tx('readwrite',st=>st.delete(k)),clear:()=>tx('readwrite',st=>st.clear())};
  })();
@@ -829,7 +836,7 @@ const FREE=(()=>{
  }
 
  /* ---- 바닥 조각: 머리와 팔다리를 낮게 눕혀 가까운 바닥부터 방 끝까지 흩어 쌓는다 ---- */
- const HEAP_STORE='palja.heap',HEAP_VERSION=4,HEAP_MAX=280,HEAP_BAND=10,HEAP_STEP=1.45;
+ const HEAP_STORE=S.shop?S.shop.store+'.heap':'palja.heap',HEAP_VERSION=4,HEAP_MAX=280,HEAP_BAND=10,HEAP_STEP=1.45;
  const HEAP={list:[],fly:[],wait:[],seq:0,batches:new Map(),pending:new Map(),legacy:[]};
  const HEAP_CONTACT=createHeapContact(THREE,root,HEAP_MAX);
  function saveHeap(){
@@ -1013,6 +1020,7 @@ const FREE=(()=>{
 
  /* ---- 걸이(레일 바퀴 + 사슬 + 갈고리). 원점은 레일에 닿는 바퀴, 몸은 drop 밑에 매달린다 ---- */
  function makeHolder(){
+  if(S.shop)return S.shop.holder();
   const h=new THREE.Group(),drop=grp(h,[0,-CHAIN,0]);
   mk(GEOS.trolley,ironD,h,{p:[0,.03,0],cast:false});
   mk(GEOS.chain,iron,h,{p:[0,-CHAIN/2,0],cast:false});
@@ -1032,6 +1040,7 @@ const FREE=(()=>{
  }
  // 걸린 몸은 피가 빠져 창백하고 어둡다(살아 있는 놈과 섞여 보이지 않게)
  function dimBody(E){
+  if(S.shop)return;
   for(const k in E.M){const m=E.M[k];if(!m||!m.color||m.userData.hungDim)continue;m.userData.hungDim=true;
    const c=m.color,l=c.r*.3+c.g*.59+c.b*.11;c.setRGB(lerp(c.r,l,.3)*.66,lerp(c.g,l,.3)*.68,lerp(c.b,l,.3)*.72);
    if(m.emissive&&m.emissiveIntensity)m.emissiveIntensity*=.25;}
@@ -1168,7 +1177,7 @@ const FREE=(()=>{
  const CLEAN_UI=(()=>{
   const reset=$('#resetFight');if(!reset)return null;
   const btn=document.createElement('button');btn.type='button';btn.id='freeClean';btn.className='btn soft';btn.hidden=true;
-  const note=document.createElement('p');note.id='freeCleanNote';note.hidden=true;note.textContent='걸어 둔 몸과 바닥의 머리·신체 조각, 바닥 자국을 전부 치웁니다.';
+  const note=document.createElement('p');note.id='freeCleanNote';note.hidden=true;note.textContent=S.shop?S.shop.note:'걸어 둔 몸과 바닥의 머리·신체 조각, 바닥 자국을 전부 치웁니다.';
   reset.insertAdjacentElement('afterend',btn);btn.insertAdjacentElement('afterend',note);
   let armed=false,timer=0;
   const label=()=>{btn.textContent=armed?'정말 다 치우기 · 되돌릴 수 없습니다':'청소하기';btn.classList.toggle('armed',armed);};
@@ -1406,7 +1415,7 @@ const FREE=(()=>{
  }
  function shoveContact(){
   const q=S.seq;if(!q||q.stage!==2||q.contact!=null)return false;
-  q.contact=q.t;AUDIO.slap(.95,.09);AUDIO.hit('hand','hook','chest',1.15,false);AUDIO.chain(.8,5,.3);
+  q.contact=q.t;if(S.shop)S.shop.price(q.holder);AUDIO.slap(.95,.09);AUDIO.hit('hand','hook','chest',1.15,false);AUDIO.chain(.8,5,.3);
   camHit({shake:.022});G.hitstop=Math.max(G.hitstop,.045);
   q.sw.kick(-7.5);q.swz.kick(rnd(-1.6,1.6));
   if(PREF.vibe&&navigator.vibrate)try{navigator.vibrate(22);}catch(_){}
@@ -1420,6 +1429,7 @@ const FREE=(()=>{
   E.bits=(E.bits||[]).filter(b=>{if(b.obj!==r&&b.sound!=='halo')return true;if(b.obj){b.obj.visible=false;b.obj.removeFromParent();if(b.obj!==r)releaseObj(b.obj,E);}return false;});
  }
  function pierce(q){
+  if(S.shop){S.shop.press(q,hideFactoryHalo);return;}
   const E=q.old,p=attachPoint(E,_v).clone(),front=E.bones.chest.localToWorld(V3(0,.1,.2));
   AUDIO.hookIn(1.1);AUDIO.spurt(1.1);AUDIO.chain(.7,4,.2);
   if(PREF.blood){
@@ -1492,7 +1502,7 @@ const FREE=(()=>{
   const g=grp(root,null,'leash');g.visible=false;
   const chain=mk(cylGeo(.012,.012,1,6),iron,g,{cast:false}),bar=mk(cylGeo(.026,.026,1,8),ironD,g,{cast:false});
   const cuffs=[0,1].map(()=>mk(cylGeo(.05,.05,.07,10),iron,g,{cast:false}));
-  chain.frustumCulled=bar.frustumCulled=false;for(const c of cuffs)c.frustumCulled=false;metalEnv(g);
+  chain.frustumCulled=bar.frustumCulled=false;for(const c of cuffs)c.frustumCulled=false;metalEnv(g);if(S.shop)S.shop.rope(chain,bar,cuffs);
   const st={E:null,up:0},top=V3(),d=V3(),wL=V3(),wR=V3(),m=V3(),t=V3(),fd=V3(),pd=V3(),ax=V3(),lift=V3();
   function place(){
    const E=st.E,a=E.arms;a[0].wr.getWorldPosition(wL);a[1].wr.getWorldPosition(wR);
@@ -1546,12 +1556,12 @@ const FREE=(()=>{
    if(t<T.release){const c=E.bones.chest.getWorldPosition(_v2).project(camera);VM.grip(clamp(c.x,-.8,.8),clamp(c.y,-.7,.8));}
    else VM.grip(null,null);
    if(t>=T.hook){
-    if(!q.holder){q.holder=makeHolder();q.holder.userData.haul=mk(GEOS.haul,iron,q.holder,{p:[0,3.5,0],cast:false});root.add(q.holder);q.stage=1;AUDIO.chain(.8,7,.5);}
+    if(!q.holder){q.holder=makeHolder();q.holder.userData.haul=mk(GEOS.haul,iron,q.holder,{p:[0,3.5,0],cast:false});root.add(q.holder);q.stage=1;AUDIO.chain(.8,7,.5);if(S.shop)S.shop.open(q.holder);}
     const ap=attachPoint(E,_v),k=easeIn(clamp((t-T.hook)/(T.pierce-T.hook),0,1));
     q.holder.position.set(ap.x,ap.y+CHAIN+(1-k)*3.6,ap.z);
    }
    if(t>=T.pierce&&q.stage<2){q.stage=2;pierce(q);}
-   if(q.stage>=2){h.kick=Math.max(0,h.kick-dt*2.4);h.sag=damp(h.sag,.07,9,dt);}
+   if(q.stage>=2){h.kick=Math.max(0,h.kick-dt*2.4);h.sag=damp(h.sag,S.shop?0:.07,9,dt);if(S.shop)S.shop.wrap(q.holder,(t-T.release)/.2);}
    if(t>=T.shove&&!q.shoved){
     q.shoved=true;
     const c=E.bones.chest.getWorldPosition(_v2).project(camera),L=G.inputLocked;
@@ -1609,7 +1619,7 @@ const FREE=(()=>{
    it.cur.z=damp(it.cur.z,it.pos.z,4.6,dt);it.cur.x=it.pos.x;it.cur.y=it.pos.y;
    if(it.moving&&Math.abs(dz)<.03){it.moving=false;it.cur.z=it.pos.z;if(it.k<8)it.swx.kick(-Math.sign(dz||1)*1.4);if(it.k===0)AUDIO.railStop(.8);}
    if(it.real&&!it.snap&&!it.job&&!it.moving&&!S.seq)startSnap(it);
-   it.holder.position.copy(it.cur);
+   it.holder.position.copy(it.cur);if(S.shop)S.shop.slot(it,dt);
    if(it.k<10||it.moving){
     it.swx.step(dt);it.swz.step(dt);
     it.holder.rotation.set(it.swx.x*.05+Math.sin(time*.43+it.ph)*.0025,it.holder.userData.restYaw||0,it.swz.x*.05+Math.sin(time*.37+it.ph*1.7)*.002);
@@ -1652,7 +1662,7 @@ const FREE=(()=>{
  function syncUI(){
   const E=G.E,show=S.on&&!S.seq&&(!G.inputLocked||S.view)&&!G.opening&&!G.paused;
   // 식칼을 처음 쥐면 허리 끊는 법을 알려 준다
-  if(S.on&&G.tool!==S.tool){S.tool=G.tool;if(G.tool==='knife'&&E&&!E.bisected&&!G.inputLocked)hint('식칼: 배를 가로로 길게 다섯 번 그으면 허리가 끊깁니다',4.5);}
+  if(S.on&&G.tool!==S.tool){S.tool=G.tool;if(!S.shop&&G.tool==='knife'&&E&&!E.bisected&&!G.inputLocked)hint('식칼: 배를 가로로 길게 다섯 번 그으면 허리가 끊깁니다',4.5);}
   const key=[show?1:0,canNext(E)?1:0,canRevive(E)&&!S.reviving?1:0,S.total,S.on?1:0,S.view?1:0].join();
   if(key===S.ui)return;S.ui=key;
   $('#freeBar').hidden=!show;
@@ -1660,7 +1670,7 @@ const FREE=(()=>{
   $('#freeRevive').disabled=S.view||!(canRevive(E)&&!S.reviving);
   $('#freeNext').hidden=$('#freeRevive').hidden=S.view;$('#freePhoto').hidden=!S.view;
   const view=$('#freeView');view.disabled=!S.total;view.textContent=S.view?'돌아가기':'둘러보기';view.setAttribute('aria-pressed',String(S.view));
-  const c=$('#freeCount');c.hidden=!S.on||S.total<1;c.textContent='걸어 둔 천지신명 '+S.total.toLocaleString('ko-KR')+'놈';
+  const c=$('#freeCount');c.hidden=!S.on||S.total<1;c.textContent=(S.shop?S.shop.count:'걸어 둔 천지신명 ')+S.total.toLocaleString('ko-KR')+'놈';
  }
  // 거는 동안은 방 뒤쪽 레일까지 보이게 조금 물러선다. 끝나면 평소 구도로 돌아간다
  function camera3(dt){
