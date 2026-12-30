@@ -1367,11 +1367,11 @@ const SCULPT=(()=>{
  * 부활 대사만 고정 한국어 남성 음성 파일을 쓴다. 타격음은 여러 겹(낮은 쿵 + 살 철썩 + 뼈 딱 + 공간 울림)으로 쌓고,
  * 목소리는 성대 소리를 모음 울림통(포먼트)에 통과시켜 '윽·억·아악·으으·흐흐' 같은 소리를 낸다. */
 const AUDIO=(()=>{
- let ctx=null,master,comp,lim,bus,vbus,mbus,verb,vverb,noise,glot,irBuf,on=true,baking=false;
+ let ctx=null,master,comp,lim,bus,vbus,mbus,hall,verb,vverb,noise,glot,irBuf,on=true,baking=false;
  const volumes={music:1,effects:1,voice:1};
  function setVolumes(next){
   for(const k of Object.keys(volumes))if(Number.isFinite(next[k]))volumes[k]=clamp(next[k],0,1);
-  if(ctx)for(const [k,node] of [['music',mbus],['effects',bus],['voice',vbus]])if(node)node.gain.setTargetAtTime(volumes[k],ctx.currentTime,.03);
+  if(ctx)for(const [k,node] of [['music',mbus],['effects',bus],['voice',vbus],['effects',verb],['voice',vverb]])if(node)node.gain.setTargetAtTime(volumes[k],ctx.currentTime,.03);
   if(tts&&volumes.voice===0)tts.stop();
  }
  const R=(a,b)=>a+Math.random()*(b-a);
@@ -1428,16 +1428,53 @@ const AUDIO=(()=>{
   bus=ctx.createGain();vbus=ctx.createGain();mbus=ctx.createGain();
   bus.gain.value=volumes.effects;vbus.gain.value=volumes.voice;mbus.gain.value=volumes.music;
   bus.connect(comp);vbus.connect(comp);mbus.connect(comp);comp.connect(lim);lim.connect(master);master.connect(ctx.destination);
-  irBuf=makeIR(1.6,2.8,.3);verb=ctx.createConvolver();verb.buffer=irBuf;const vr=ctx.createGain();vr.gain.value=.4;verb.connect(vr);vr.connect(bus);
-  vverb=ctx.createConvolver();vverb.buffer=irBuf;const vvr=ctx.createGain();vvr.gain.value=.4;vverb.connect(vvr);vvr.connect(vbus);
+  // 방 울림은 소리 계산에서 제일 무거운 일이라 하나만 두고 효과음과 목소리가 같이 쓴다. verb·vverb 는 거기로 보내는 길이고, 설정의 크기도 그 길에서 따로 먹는다
+  irBuf=makeIR(1.6,2.8,.3);hall=ctx.createConvolver();hall.buffer=irBuf;const back=ctx.createGain();back.gain.value=.4;hall.connect(back);back.connect(comp);
+  verb=ctx.createGain();verb.gain.value=volumes.effects;verb.connect(hall);vverb=ctx.createGain();vverb.gain.value=volumes.voice;vverb.connect(hall);
   const len=ctx.sampleRate*2;noise=ctx.createBuffer(1,len,ctx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
   // 성대 소리: 배음이 부드럽게 줄어드는 펄스
   const N=48,re=new Float32Array(N+1),im=new Float32Array(N+1);for(let n=1;n<=N;n++){im[n]=Math.pow(n,-1.55)*(n%2?1:.85);}glot=ctx.createPeriodicWave(re,im,{disableNormalization:false});
   makeFallbackVoice();loadSoundBank();loadBackVoice();loadOpeningVoice();loadGreetingVoice();loadFirstHitVoice();loadVictoryVoice();loadRetortVoice();loadCombatVoices();loadMusic();
  }
- function unlock(primed){try{init(primed);if(ctx&&ctx.state!=='running'){const p=ctx.resume();if(p&&p.catch)p.catch(()=>{});}}catch(_){}}
+ function unlock(primed){try{init(primed);held=false;wake();}catch(_){}}
  // 잠깐 멈춤(설정 창): 이미 걸어 둔 소리(말소리 글자들)까지 그 자리에서 멈췄다가 이어진다
- function hold(on){try{if(tts){const s=window.speechSynthesis;if(s){if(on)s.pause();else s.resume();}}if(!ctx)return;const p=on?ctx.suspend():ctx.resume();if(p&&p.catch)p.catch(()=>{});}catch(_){}}
+ function hold(v){held=!!v;try{if(tts){const s=window.speechSynthesis;if(s){if(held)s.pause();else s.resume();}}if(held)rest();else wake();}catch(_){}}
+
+ /* ===== 소리 지킴이 =====
+  * 전화·알림·이어폰·다른 앱이나 오래 꺼 둔 화면 때문에 폰이 소리를 끊어 놓는 일이 있다. 예전에는 때리려고 화면을 누를 때만 다시 이어서,
+  * 이야기 장면이나 총을 꾹 누르고 쏘는 동안에는 조용한 채였고, 이어져 있다고 하면서 실제로는 멎은 폰에서는 끝까지 소리가 안 났다.
+  * 이제 0.7초마다, 그리고 어디든 누를 때마다 살펴서 끊겨 있으면 다시 잇는다. 이어져 있다는데 소리 시계가 안 가면 껐다 켜 보고, 그래도 안 가면 소리 길을 새로 만든다. */
+ let held=false,clock=-1,still=0,tries=0,reborn=-1e9,drone=false,droning=false;
+ const quiet=p=>{if(p&&p.catch)p.catch(()=>{});};
+ function rest(){if(ctx&&ctx.state==='running')quiet(ctx.suspend());}
+ function wake(){try{if(ctx&&!held&&ctx.state!=='running')quiet(ctx.resume());}catch(_){}}
+ function keep(){
+  if(!ctx||held||document.hidden){clock=-1;still=tries=0;return;}
+  if(ctx.state!=='running'){
+   clock=-1;still=0;
+   if(ctx.state==='closed'){if(performance.now()-reborn>15000)rebuild();return;}
+   if(navigator.userActivation&&!navigator.userActivation.hasBeenActive)return; // 아직 한 번도 안 눌렀으면 브라우저가 막는다
+   if(++tries<12||tries%8===0)wake();return; // 소리 장치가 아예 없는 기기에서는 가끔만 해 본다
+  }
+  if(drone&&!droning)beyond();
+  if(ctx.currentTime!==clock){clock=ctx.currentTime;still=tries=0;return;}
+  still++;
+  if(still===2){try{const c=ctx;c.suspend().then(()=>{if(c===ctx)wake();}).catch(()=>{});}catch(_){}}
+  else if(still>=5&&performance.now()-reborn>15000)rebuild();
+ }
+ // 받아 둔 소리 파일은 그대로 두고 길만 새로 놓는다. 새 길은 시계가 0부터라, 소리끼리 간격을 재던 때도 처음으로 되돌린다
+ function rebuild(){
+  const old=ctx,d=drone;reborn=performance.now();clock=-1;still=0;stop(true);drone=d;
+  ctx=null;exit=null;duckUntil=buzzT=coinT=dripT=slapT=0;lastV=-99;
+  try{quiet(old.close());}catch(_){}
+  init();wake();
+ }
+ // 앱을 내리면 소리를 거두고 소리 장치도 놓아 준다. 돌아오면 새로 잡는다
+ function hide(){const d=drone;stop(true);drone=d;rest();}
+ setInterval(keep,700);
+ for(const k of ['pointerdown','pointerup','touchend','keydown'])window.addEventListener(k,wake,{capture:true,passive:true});
+ for(const k of ['focus','pageshow'])window.addEventListener(k,wake);
+
  function ready(){return ctx&&on&&(baking||ctx.state==='running');}
  function setOn(v){on=!!v;if(!on&&tts)tts.stop();if(master)master.gain.setTargetAtTime(on?.95:0,ctx.currentTime,.03);}
  let tts=null,backBuffer=null,backLoad=null;
@@ -1543,13 +1580,20 @@ const AUDIO=(()=>{
   return handle;
  }
  const live=new Set();
- function track(n){if(baking)return;live.add(n);n.onended=()=>live.delete(n);}
- function stop(keepMusic=false){stopFactoryRoom();stopMusic(!keepMusic,0);if(tts)tts.stop();for(const n of live){try{n.stop();}catch(_){}}live.clear();reactionLive.length=0;lastV=-99;}
+ // 크롬은 소리 둘 이상이 모이는 마디(out 의 출구)를 그 소리들이 다 끝난 뒤에도, 브라우저가 쓰레기를 치울 때까지 계속 계산한다.
+ // 그대로 두면 때릴수록 끝난 소리가 쌓여 소리 계산이 밀리고, 느린 폰에서는 소리가 끊기거나 아예 안 난다.
+ // 그래서 출구마다 매달린 소리를 세어 두었다가, 마지막 소리가 끝나면 바로 이음새를 끊는다.
+ let exit=null;
+ function track(n,e=exit){
+  if(baking)return;live.add(n);if(e)e.n++;
+  n.onended=()=>{live.delete(n);if(e&&--e.n===0)for(const x of e.ends)x.disconnect();};
+ }
+ function stop(keepMusic=false){drone=droning=false;stopFactoryRoom();stopMusic(!keepMusic,0);if(tts)tts.stop();for(const n of live){try{n.stop();}catch(_){}}live.clear();reactionLive.length=0;lastV=-99;}
  function out(pan=0,wet=.2,voice=false){
-  const g=ctx.createGain();let node=g;
-  if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=clamp(pan,-1,1);g.connect(p);node=p;}
-  node.connect(voice?vbus:bus);if(wet>0){const s=ctx.createGain();s.gain.value=wet;node.connect(s);s.connect(voice?vverb:verb);}
-  return g;
+  const g=ctx.createGain(),ends=[g];let node=g;
+  if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=clamp(pan,-1,1);g.connect(p);node=p;ends.push(p);}
+  node.connect(voice?vbus:bus);if(wet>0){const s=ctx.createGain();s.gain.value=wet;node.connect(s);s.connect(voice?vverb:verb);ends.push(s);}
+  exit={n:0,ends};return g;
  }
  // 살짝 찌그러뜨려(소프트 클립) 소리를 두껍고 세게
  const curves={};
@@ -1558,9 +1602,12 @@ const AUDIO=(()=>{
   if(!curves[key]){const n=1024,c=new Float32Array(n),t=Math.tanh(k);for(let i=0;i<n;i++){const x=i/(n-1)*2-1;c[i]=Math.tanh(k*x)/t;}curves[key]=c;}
   w.curve=curves[key];w.oversample='2x';w.connect(dest);return w;
  }
+ // 높낮이가 움직이는 거르개. 크롬은 그대로 두면 표본(1초에 48000번)마다 거르개를 새로 계산해서, 피 튀는 소리 하나가 주먹 소리 몇 개보다 무거웠다.
+ // 128표본(0.003초)마다 한 번만 계산하게 한다. 첫 덩이도 제 높낮이로 시작하게 처음 값을 미리 넣어 둔다(안 넣으면 딱딱거리는 짧은 소리가 무뎌진다).
+ function filt(hz){const f=ctx.createBiquadFilter();try{f.frequency.automationRate='k-rate';}catch(_){}f.frequency.value=hz;return f;}
  function env(p,t,peak,a,d,curve){p.setValueAtTime(.0001,t);p.linearRampToValueAtTime(Math.max(.0002,peak),t+a);if(curve==='lin')p.linearRampToValueAtTime(.0001,t+a+d);else p.exponentialRampToValueAtTime(.0001,t+a+d);}
  function osc(dest,t,o){const s=ctx.createOscillator(),g=ctx.createGain();if(o.wave)s.setPeriodicWave(o.wave);else s.type=o.type||'sine';s.frequency.setValueAtTime(o.f0,t);if(o.f1)s.frequency.exponentialRampToValueAtTime(Math.max(1,o.f1),t+(o.glide||o.dur));env(g.gain,t,o.peak,o.a||.001,o.dur,o.curve);s.connect(g);g.connect(dest);s.start(t);s.stop(t+(o.a||.001)+o.dur+.05);track(s);return s;}
- function nz(dest,t,o){const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noise;s.playbackRate.value=o.rate||1;f.type=o.type||'bandpass';f.frequency.setValueAtTime(o.f||1000,t);if(o.f1)f.frequency.exponentialRampToValueAtTime(o.f1,t+(o.glide||o.dur));f.Q.value=o.q==null?.8:o.q;env(g.gain,t,o.peak,o.a||.001,o.dur,o.curve);s.connect(f);f.connect(g);g.connect(dest);s.start(t,Math.random()*1.6);s.stop(t+(o.a||.001)+o.dur+.05);track(s);return s;}
+ function nz(dest,t,o){const s=ctx.createBufferSource(),f=filt(o.f||1000),g=ctx.createGain();s.buffer=noise;s.playbackRate.value=o.rate||1;f.type=o.type||'bandpass';f.frequency.setValueAtTime(o.f||1000,t);if(o.f1)f.frequency.exponentialRampToValueAtTime(o.f1,t+(o.glide||o.dur));f.Q.value=o.q==null?.8:o.q;env(g.gain,t,o.peak,o.a||.001,o.dur,o.curve);s.connect(f);f.connect(g);g.connect(dest);s.start(t,Math.random()*1.6);s.stop(t+(o.a||.001)+o.dur+.05);track(s);return s;}
  function clicks(dest,t,n,span,f,peak){for(let i=0;i<n;i++)nz(dest,t+Math.random()*span,{dur:R(.003,.009),peak:peak*R(.4,1),f:f*R(.7,1.4),q:3});}
  function ring(dest,t,fs,dur,peak){fs.forEach((f,i)=>osc(dest,t,{f0:f*R(.995,1.005),dur:dur*(1-i*.18),peak:peak*(1-i*.2),a:.0015}));}
 
@@ -1638,7 +1685,7 @@ const AUDIO=(()=>{
   const list=SFX[name];if(!list||!list.length)return false;
   const t=ctx.currentTime,s=ctx.createBufferSource(),g=ctx.createGain(),clip=list[(Math.random()*list.length)|0];s.playbackRate.value=rate*R(.96,1.04);g.gain.value=gain;
   let node=g;if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=clamp(pan,-1,1);g.connect(p);node=p;}
-  s.connect(g);node.connect(bus);track(s);startClip(s,clip,t);return true;
+  s.connect(g);node.connect(bus);track(s,{n:0,ends:[g,node]});startClip(s,clip,t);return true;
  }
 
  /* ---- 소리 재료(굽거나 바로 낼 때 같이 쓴다) ---- */
@@ -1664,7 +1711,7 @@ const AUDIO=(()=>{
   // 칼로 찌르기: 날이 살을 뚫는 슥 + 질척 + 둔탁
   stab(o,t,p){const d=drive(o,1.8);
    nz(d,t,{dur:.03,peak:.55,f:4200,f1:2200,q:1.2});
-   const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=7;f.frequency.setValueAtTime(480,t+.008);f.frequency.exponentialRampToValueAtTime(1600,t+.15);env(g.gain,t+.008,.85,.006,.16);s.connect(f);f.connect(g);g.connect(d);s.start(t+.008,Math.random());s.stop(t+.22);track(s);
+   const s=ctx.createBufferSource(),f=filt(480),g=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=7;f.frequency.setValueAtTime(480,t+.008);f.frequency.exponentialRampToValueAtTime(1600,t+.15);env(g.gain,t+.008,.85,.006,.16);s.connect(f);f.connect(g);g.connect(d);s.start(t+.008,Math.random());s.stop(t+.22);track(s);
    osc(d,t,{f0:135,f1:60,dur:.1,peak:.7});
    clicks(d,t+.01,3,.04,2600,.25);},
   // 긋기: 휙 + 살 찢기는 소리
@@ -1677,7 +1724,7 @@ const AUDIO=(()=>{
    osc(d,t,{f0:150,f1:80,dur:.05,peak:.25});},
   // 칼을 뽑을 때: 쭈욱 빨려 나오는 소리
   pull(o,t,p){const d=drive(o,1.6);
-   const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=6;f.frequency.setValueAtTime(1600,t);f.frequency.exponentialRampToValueAtTime(420,t+.17);env(g.gain,t,.8,.012,.18);s.connect(f);f.connect(g);g.connect(d);s.start(t,Math.random());s.stop(t+.25);track(s);
+   const s=ctx.createBufferSource(),f=filt(1600),g=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=6;f.frequency.setValueAtTime(1600,t);f.frequency.exponentialRampToValueAtTime(420,t+.17);env(g.gain,t,.8,.012,.18);s.connect(f);f.connect(g);g.connect(d);s.start(t,Math.random());s.stop(t+.25);track(s);
    nz(d,t+.11,{dur:.14,peak:.4,f:700,f1:300,type:'lowpass',q:1});
    clicks(d,t+.03,2,.05,2200,.2);},
   // 권총 폴백: 짧고 날카로운 탕 + 빠르게 사라지는 몸통 + 슬라이드. 저음·잔향이 다음 발을 덮지 않게 한다.
@@ -1695,7 +1742,7 @@ const AUDIO=(()=>{
   flesh(o,t,p){const d=drive(o,2.4);
    nz(d,t,{dur:.03,peak:.8,f:750,q:.8});
    osc(d,t,{f0:165,f1:62,dur:.08,peak:.85});
-   const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=5;f.frequency.setValueAtTime(1300,t+.006);f.frequency.exponentialRampToValueAtTime(600,t+.09);env(g.gain,t+.006,.5,.004,.09);s.connect(f);f.connect(g);g.connect(d);s.start(t+.006,Math.random());s.stop(t+.12);track(s);},
+   const s=ctx.createBufferSource(),f=filt(1300),g=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=5;f.frequency.setValueAtTime(1300,t+.006);f.frequency.exponentialRampToValueAtTime(600,t+.09);env(g.gain,t+.006,.5,.004,.09);s.connect(f);f.connect(g);g.connect(d);s.start(t+.006,Math.random());s.stop(t+.12);track(s);},
   // 총알이 머리에 박힘(딱딱한 소리가 섞인다)
   skull(o,t,p){MAKE.flesh(o,t,p);const d=drive(o,1.8);nz(d,t,{dur:.01,peak:.32,f:3800,type:'highpass',q:.4});clicks(d,t+.004,6,.03,2600,.16);osc(d,t+.006,{type:'triangle',f0:620,f1:240,dur:.04,peak:.18});osc(d,t,{f0:120,f1:50,dur:.12,peak:.5});},
   block(o,t,p){osc(o,t,{type:'triangle',f0:240,f1:110,dur:.08,peak:.7});osc(o,t,{f0:95,f1:55,dur:.14,peak:.5});nz(o,t,{dur:.05,peak:.5,f:1300,q:.8});nz(o,t,{dur:.11,peak:.25,f:500,f1:200,type:'lowpass'});},
@@ -1710,7 +1757,7 @@ const AUDIO=(()=>{
  /* ---- 맞는 소리 ---- */
  // 맞는 소리가 먼저 또렷하게 들리도록 목소리를 잠깐 줄이고, 그동안 새로 나는 목소리는 조금 늦게 낸다
  let duckUntil=0;
- function duck(){if(!ready()||!vbus)return;const t=ctx.currentTime,g=vbus.gain;g.cancelScheduledValues(t);g.setValueAtTime(.3,t);g.setValueAtTime(.3,t+.03);g.linearRampToValueAtTime(1,t+.09);duckUntil=t+.075;}
+ function duck(){if(!ready()||!vbus)return;const t=ctx.currentTime,g=vbus.gain,v=volumes.voice;g.cancelScheduledValues(t);g.setValueAtTime(.3*v,t);g.setValueAtTime(.3*v,t+.03);g.linearRampToValueAtTime(v,t+.09);duckUntil=t+.075;}
  function bone(o,t,p){clicks(o,t+.004,4+Math.round(p*3),.03,2600,.55);nz(o,t,{dur:.012,peak:.5*p,f:3800,type:'highpass',q:.4});osc(o,t+.006,{type:'triangle',f0:620,f1:240,dur:.04,peak:.25});}
  function hit(tool,kind,part,p,blocked){
   if(!ready())return;const head=/head|face|nose|mouth|chin|eye|beard/i.test(part),pan=R(-.15,.15);p=clamp(p,.4,2.4);
@@ -1760,10 +1807,10 @@ const AUDIO=(()=>{
  function peel(p=1){if(!ready())return;const t=ctx.currentTime,o=out(R(-.3,.3),.14),d=drive(o,1.5);tearNoise(d,t,.13,2600,.8*p,R(70,90));nz(d,t+.05,{dur:.06,peak:.45*p,f:900,f1:420,type:'lowpass',q:.8});}
  function chop(p=1){if(!ready())return;const t=ctx.currentTime,o=out(R(-.15,.15),.18),d=drive(o,2.2);
   nz(d,t,{dur:.008,peak:.8*p,f:3600,type:'highpass',q:.5});osc(d,t,{f0:120,f1:48,dur:.13,peak:.75*p});
-  const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=6;f.frequency.setValueAtTime(1500,t+.01);f.frequency.exponentialRampToValueAtTime(420,t+.16);env(g.gain,t+.01,.7*p,.005,.17);s.connect(f);f.connect(g);g.connect(d);s.start(t+.01,Math.random());s.stop(t+.24);track(s);
+  const s=ctx.createBufferSource(),f=filt(1500),g=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=6;f.frequency.setValueAtTime(1500,t+.01);f.frequency.exponentialRampToValueAtTime(420,t+.16);env(g.gain,t+.01,.7*p,.005,.17);s.connect(f);f.connect(g);g.connect(d);s.start(t+.01,Math.random());s.stop(t+.24);track(s);
   clicks(d,t+.004,3,.03,2400,.3*p);}
  function squelch(p=1){if(!ready())return;const t=ctx.currentTime,o=out(R(-.2,.2),.16);
-  const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),am=ctx.createOscillator(),ag=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=7;f.frequency.setValueAtTime(320,t);f.frequency.exponentialRampToValueAtTime(1300,t+.55);
+  const s=ctx.createBufferSource(),f=filt(320),g=ctx.createGain(),am=ctx.createOscillator(),ag=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=7;f.frequency.setValueAtTime(320,t);f.frequency.exponentialRampToValueAtTime(1300,t+.55);
   am.frequency.value=17;ag.gain.value=.5;const ga=ctx.createGain();ga.gain.value=.5;am.connect(ag);ag.connect(ga.gain);env(g.gain,t,.8*p,.06,.55,'lin');s.connect(f);f.connect(ga);ga.connect(g);g.connect(o);s.start(t,Math.random());s.stop(t+.7);am.start(t);am.stop(t+.7);track(s);track(am);
   osc(o,t,{f0:85,f1:150,dur:.5,peak:.36*p,a:.05,type:'triangle'});}
  // 뼈가 뚜둑 뻗어 나옴: 뼈 꺾이는 딸깍 + 젖은 둔탁함
@@ -1790,7 +1837,7 @@ const AUDIO=(()=>{
   osc(d,t,{f0:95,f1:34,dur:.22,peak:1*p});nz(d,t,{dur:.04,peak:.7*p,f:900,f1:300,type:'lowpass',q:.7});
   clicks(d,t+.006,14,.13,2400,.5*p);clicks(d,t+.04,8,.09,3400,.3*p);
   osc(d,t+.008,{type:'triangle',f0:520,f1:170,dur:.07,peak:.3*p});
-  const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=5;f.frequency.setValueAtTime(700,t+.03);f.frequency.exponentialRampToValueAtTime(260,t+.26);env(g.gain,t+.03,.5*p,.01,.25);s.connect(f);f.connect(g);g.connect(d);s.start(t+.03,Math.random());s.stop(t+.32);track(s);}
+  const s=ctx.createBufferSource(),f=filt(700),g=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=5;f.frequency.setValueAtTime(700,t+.03);f.frequency.exponentialRampToValueAtTime(260,t+.26);env(g.gain,t+.03,.5*p,.01,.25);s.connect(f);f.connect(g);g.connect(d);s.start(t+.03,Math.random());s.stop(t+.32);track(s);}
  // 턱이 뜯겨 나감: 짧은 뼈 끊김 + 길게 찢어지는 살 + 왈칵
  function jawRip(p=1){if(!ready())return;const t=ctx.currentTime,o=out(R(-.1,.1),.2),d=drive(o,2.2);
   nz(d,t,{dur:.008,peak:.7*p,f:3400,type:'highpass',q:.5});osc(d,t,{f0:130,f1:50,dur:.14,peak:.8*p});clicks(d,t+.004,5,.04,2300,.4*p);
@@ -1799,7 +1846,7 @@ const AUDIO=(()=>{
  // 머리 한 조각이 터져 나감(총): 젖은 터짐 + 뼈 조각 튐 + 짧은 저음
  function blowout(p=1){if(!ready())return;const t=ctx.currentTime,o=out(R(-.15,.15),.22),d=drive(o,2.6);
   nz(d,t,{dur:.012,peak:.8*p,f:3600,type:'highpass',q:.5});osc(d,t,{f0:150,f1:48,dur:.18,peak:.9*p});
-  const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=4;f.frequency.setValueAtTime(1400,t+.008);f.frequency.exponentialRampToValueAtTime(380,t+.22);env(g.gain,t+.008,.8*p,.004,.24);s.connect(f);f.connect(g);g.connect(d);s.start(t+.008,Math.random());s.stop(t+.32);track(s);
+  const s=ctx.createBufferSource(),f=filt(1400),g=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=4;f.frequency.setValueAtTime(1400,t+.008);f.frequency.exponentialRampToValueAtTime(380,t+.22);env(g.gain,t+.008,.8*p,.004,.24);s.connect(f);f.connect(g);g.connect(d);s.start(t+.008,Math.random());s.stop(t+.32);track(s);
   clicks(d,t+.01,9,.12,3000,.45*p);osc(d,t+.012,{type:'triangle',f0:620,f1:210,dur:.05,peak:.22*p});}
  // 살가죽·귀·코끝이 잘려 나감: 가벼운 썩 + 짧은 찢김
  function snip(p=1){if(!ready())return;const t=ctx.currentTime,o=out(R(-.25,.25),.16),d=drive(o,1.9);
@@ -1812,7 +1859,7 @@ const AUDIO=(()=>{
  // 머리가 베여 떨어짐: 묵직한 썩둑 + 뼈 끊김 + 왈칵
  function behead(p=1){if(!ready())return;const t=ctx.currentTime,o=out(R(-.1,.1),.2),d=drive(o,2.6);
   nz(d,t,{dur:.008,peak:.85*p,f:3200,type:'highpass',q:.5});osc(d,t,{f0:110,f1:42,dur:.16,peak:.9*p});
-  const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=6;f.frequency.setValueAtTime(1600,t+.012);f.frequency.exponentialRampToValueAtTime(380,t+.2);env(g.gain,t+.012,.85*p,.006,.22);s.connect(f);f.connect(g);g.connect(d);s.start(t+.012,Math.random());s.stop(t+.3);track(s);
+  const s=ctx.createBufferSource(),f=filt(1600),g=ctx.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=6;f.frequency.setValueAtTime(1600,t+.012);f.frequency.exponentialRampToValueAtTime(380,t+.2);env(g.gain,t+.012,.85*p,.006,.22);s.connect(f);f.connect(g);g.connect(d);s.start(t+.012,Math.random());s.stop(t+.3);track(s);
   clicks(d,t+.004,6,.04,2200,.4*p);osc(d,t+.01,{type:'triangle',f0:300,f1:120,dur:.06,peak:.2*p});}
  /* ---- 넘어짐 ---- */
  function fall(type){if(!ready())return;const t=ctx.currentTime,o=out(0,.32),d=drive(o,2);
@@ -1835,7 +1882,7 @@ const AUDIO=(()=>{
   // 숨소리
   const br=ctx.createBufferSource(),bf=ctx.createBiquadFilter(),bg=ctx.createGain();br.buffer=noise;bf.type='bandpass';bf.frequency.value=1800;bf.Q.value=.6;bg.gain.value=(o.breath||.2)*1.4;br.connect(bf);bf.connect(bg);bg.connect(mix);
   const env_=ctx.createGain();
-  for(let i=0;i<4;i++){const f=ctx.createBiquadFilter();f.type='bandpass';f.frequency.setValueAtTime(v1[i],t);f.frequency.linearRampToValueAtTime(v2[i],t+dur*.8);f.Q.value=v1[i]/BW[i];const g=ctx.createGain();g.gain.value=[1,.7,.32,.16][i]*3.4;mix.connect(f);f.connect(g);g.connect(env_);}
+  for(let i=0;i<4;i++){const f=filt(v1[i]);f.type='bandpass';f.frequency.setValueAtTime(v1[i],t);f.frequency.linearRampToValueAtTime(v2[i],t+dur*.8);f.Q.value=v1[i]/BW[i];const g=ctx.createGain();g.gain.value=[1,.7,.32,.16][i]*3.4;mix.connect(f);f.connect(g);g.connect(env_);}
   const a=o.attack||.018,rel=o.release||.05;env_.gain.setValueAtTime(.0001,t);env_.gain.linearRampToValueAtTime(peak,t+a);
   if(o.trem){const tr=ctx.createOscillator(),tg=ctx.createGain();tr.frequency.value=o.trem;tg.gain.setValueAtTime(peak*.24,t);tg.gain.setValueAtTime(peak*.24,t+Math.max(.02,dur-.12));tg.gain.linearRampToValueAtTime(0,t+dur);tr.connect(tg);tg.connect(env_.gain);tr.start(t);tr.stop(t+dur+.1);track(tr);}
   env_.gain.setValueAtTime(peak,t+Math.max(a,dur-rel));env_.gain.exponentialRampToValueAtTime(.0001,t+dur);
@@ -2002,11 +2049,11 @@ const AUDIO=(()=>{
   osc(o,t+.5,{f0:1400,f1:900,dur:.03,peak:.06*k});}
  // 뒤에 있던 것: 아주 낮게 웅웅거리는 덩어리(서로 조금 어긋난 두 톱니파가 천천히 맥놀이하고, 숨 쉬듯 부풀었다 가라앉는다)
  // + 그 위에 멀리서 '아—' 하는 듯한 모음 울림 + 젖은 유리잔 테두리를 문지르는 듯한 높은 울림. 고개를 드는 동안 천천히 차오르고, 끝나지 않는다
- function beyond(){if(!ready())return;const t=ctx.currentTime+.02,o=out(0,.55);
+ function beyond(){drone=true;if(!ready())return;droning=true;const t=ctx.currentTime+.02,o=out(0,.55);
   const add=(type,f,a,dst)=>{const s=ctx.createOscillator(),g=ctx.createGain();s.type=type;s.frequency.setValueAtTime(f,t);g.gain.value=a;s.connect(g);g.connect(dst);s.start(t);track(s);return {s,g};};
   const swell=(dst,peak,from,to)=>{const g=ctx.createGain();g.gain.setValueAtTime(.0001,t);g.gain.setValueAtTime(.0001,t+from);g.gain.exponentialRampToValueAtTime(peak,t+to);g.connect(dst);return g;};
   // 낮은 덩어리
-  const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.Q.value=.9;lp.frequency.setValueAtTime(120,t);lp.frequency.linearRampToValueAtTime(480,t+7);
+  const lp=filt(120);lp.type='lowpass';lp.Q.value=.9;lp.frequency.setValueAtTime(120,t);lp.frequency.linearRampToValueAtTime(480,t+7);
   const body=swell(o,.34,0,6);lp.connect(body);
   add('sawtooth',55,.3,lp);add('sawtooth',55.42,.28,lp);add('sawtooth',82.41,.12,lp);add('sine',27.5,.5,body);
   add('sine',.085,110,lp.frequency);
@@ -2113,7 +2160,7 @@ const AUDIO=(()=>{
    g.gain.setValueAtTime(0,ctx.currentTime);g.gain.linearRampToValueAtTime(.022,ctx.currentTime+2);
    filter.type='lowpass';filter.frequency.value=160;filter.Q.value=.5;fan.buffer=noise;fan.loop=true;
    fan.connect(filter);filter.connect(g);motor.type='sine';motor.frequency.value=58;mg.gain.value=.22;motor.connect(mg);mg.connect(g);g.connect(bus);
-   fan.start();motor.start();track(fan);track(motor);factoryHum={sources:[fan,motor],nodes:[fan,motor,filter,mg,g]};
+   fan.start();motor.start();track(fan,null);track(motor,null);factoryHum={sources:[fan,motor],nodes:[fan,motor,filter,mg,g]};
   }
   factoryCue-=dt;if(factoryCue>0)return;factoryCue=R(9,19);
   const t=ctx.currentTime,pan=(Math.random()<.5?-1:1)*R(.5,.85),o=out(pan,.65);
@@ -2135,7 +2182,7 @@ const AUDIO=(()=>{
  function railStop(p=1){if(!ready())return;const t=ctx.currentTime,o=out(R(-.3,.3),.32);
   osc(o,t,{f0:130,f1:60,dur:.12,peak:.5*p});ring(o,t,[470,1130,1890,2760],.55,.1*p);clicks(o,t,6,.12,4300,.2*p);
   ring(o,t+.16,[1900,2870],.05,.04*p);ring(o,t+.31,[2100,3170],.04,.03*p);}
- return {unlock,hold,factoryRoom,crowdSob,whisper,crowdTurn,charge,twinkle,boom,stamp,paper,crumple,crunch,paperDrop,footstep,crowdShuffle,beyond,omen,gaze,membrane,speak,setOn,setVolumes,stop,updateMusic,stopMusic,whoosh,hit,duck,block(){if(ready())fx('block',.9,R(-.2,.2),1);},crown,crownLand,staffLand,tooth,toothBounce,crack,gunshot,dry,reload(){},spurt,pull,drip,fall,chain,hookIn,railRoll,railStop,
+ return {unlock,hold,hide,wake,factoryRoom,crowdSob,whisper,crowdTurn,charge,twinkle,boom,stamp,paper,crumple,crunch,paperDrop,footstep,crowdShuffle,beyond,omen,gaze,membrane,speak,setOn,setVolumes,stop,updateMusic,stopMusic,whoosh,hit,duck,block(){if(ready())fx('block',.9,R(-.2,.2),1);},crown,crownLand,staffLand,tooth,toothBounce,crack,gunshot,dry,reload(){},spurt,pull,drip,fall,chain,hookIn,railRoll,railStop,
   whiff(){},voice:say,voiceRaw(name,k=1){say(name,k,true);},tts:speakTTS,gasp(k=1){say('gasp',k);},hushCombatAccent,
   combatLineReady(text){return ready()&&volumes.voice>0&&!!combatClips[text]?.buffer;},
   haloCrack,haloBuzz,haloLand,haloTap,hiss,coin,coinGush,rip,peel,chop,squelch,pop,boneOut,scaleSet,unmask,pat,slap,behead,skullCrush,jawRip,blowout,snip,jawPop,setJawGone,ui(){if(!ready())return;const t=ctx.currentTime,o=out(0,.02);osc(o,t,{f0:880,f1:660,dur:.04,peak:.12,type:'triangle'});},
@@ -12170,7 +12217,7 @@ const FACTORY_PHOTO=(()=>{
  });
  return {close};
 })();
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearPointers();crumpleRelease();AUDIO.stop(true);}else{last=performance.now();if(G.running){fitView();if(BEYOND.active){AUDIO.unlock();setTimeout(()=>{if(BEYOND.active&&!document.hidden)AUDIO.beyond();},250);}}}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearPointers();crumpleRelease();AUDIO.hide();}else{last=performance.now();AUDIO.wake();if(G.running)fitView();}});
 
 if(window.HG_MILD&&window.HGTteok)TT=window.HGTteok({THREE,scene,vmScene,camera,vmCam,renderer,canvas,G,CAM,VM,AUDIO,BLOOD,CHUNKS,COINS,FX,FLESH,SLICE,SCULPT,BODYGEO,HEADGEO,Emperor,DynTube,Spring,Spring3,PREF,GEO,COMBAT,COMBAT_STAGE,CROWD,BUB,HINTS,OUTFITS,FREE,LINES,TROPHY_CARD,TROPHY_FIELD,trophyRng,HEADS,HEAD_FLESH,ARM_CHAIN,LEG_CHAIN,ARM_BASES,LIZ_DIM,REPTILE_MAPS,V3,rnd,pick,clamp,lerp,sat,smooth,damp,backOut,easeOut,easeOut3,easeIn,mk,grp,STD,col,canvasTex,sphereGeo,cylGeo,capsuleGeo,mergeMeshes,mergeChildren,taperTube,PI,TAU,UP,$,$$,pickAt,pickAll,pickList,resolveHit,combatActive,camHit,flash,hint,setTool,visibleChain});
 warmCombatAssets();

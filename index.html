@@ -5766,7 +5766,7 @@ function loadFight(){
    .then(()=>loadScript(['throne-plaque.js?v=20261212-lettering'],()=>!!window.ThronePlaque))
    .then(()=>loadScript(['fight-free.js?v=20261229-dress'],()=>!!window.FateFree))
    .then(()=>window.HG_MILD?loadScript(['tteok.js?v=20261229'],()=>!!window.HGTteok):0)
-   .then(()=>loadScript(['fight.js?v=20261229-tteok'],()=>!!window.PaljaBoot))
+   .then(()=>loadScript(['fight.js?v=20261230-sound'],()=>!!window.PaljaBoot))
    .catch(error=>{fightScripts=null;throw error;});
  }
  return fightScripts;
@@ -5914,7 +5914,7 @@ async function enterFromEdge(){
   if(window.PaljaGame?.unlock)window.PaljaGame.unlock();
   else{
    const AC=window.AudioContext||window.webkitAudioContext;
-   if(AC)try{FATE.audio=new AC();FATE.audio.resume().catch(()=>{});}catch(_){}
+   if(AC)try{FATE.audio=FATE.audio||new AC();FATE.audio.resume().catch(()=>{});}catch(_){}
   }
   // Loading and the wink start together. The star keeps moving for as long as preparation takes.
   const winkMs=matchMedia('(prefers-reduced-motion: reduce)').matches?0:480;

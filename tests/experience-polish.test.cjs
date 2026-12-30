@@ -17,8 +17,11 @@ test('music, effects and voice have separate dry and reverb gain paths',()=>{
  const voice=api.out(0,.5,true),effect=api.out(0,.5,false);
  assert(voice.edges.includes(vbus));assert(effect.edges.includes(bus));
  assert(voice.edges.some(n=>n.edges.includes(vverb)));assert(effect.edges.some(n=>n.edges.includes(verb)));
- assert(vverb.edges[0].edges.includes(vbus));assert(verb.edges[0].edges.includes(bus));
+ // 울림은 하나를 같이 쓰고(소리 계산에서 제일 무겁다), 거기로 보내는 길에서 효과음과 목소리의 크기가 따로 먹는다
+ assert.equal(verb.edges[0],vverb.edges[0],'one shared room');assert.equal(verb.edges.length,1);assert(verb.edges[0].edges[0].edges.includes(comp));
+ assert.equal(verb.gain.value,.6);assert.equal(vverb.gain.value,0);
  api.setVolumes({music:0,voice:.4,effects:1});assert.equal(mbus.gain.value,0);assert.equal(vbus.gain.value,.4);assert.equal(bus.gain.value,1);
+ assert.equal(vverb.gain.value,.4);assert.equal(verb.gain.value,1);
  api.setVolumes({music:Infinity,effects:-2,voice:9});assert.equal(mbus.gain.value,0);assert.equal(bus.gain.value,0);assert.equal(vbus.gain.value,1);
 });
 
